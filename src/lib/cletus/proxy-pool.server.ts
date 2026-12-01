@@ -1,16 +1,15 @@
 /**
- * Auto-Healing SOCKS4/SOCKS5 Proxy Pool Manager
- * Continuously monitors proxy health against AWS Cognito & CallRail endpoints,
- * automatically evicting dead or rate-limited proxies and maintaining an active clean proxy ring.
+ * Auto-Healing SOCKS4/SOCKS5 Proxy Pool Manager & GitHub Proxy Server Fetcher
+ * Automatically fetches fresh proxy lists from GitHub sources, validates them against AWS Cognito,
+ * evicts dead proxies, and auto-triggers replenishment when the healthy ring falls below minimum threshold.
  */
 import fs from "fs";
 import path from "path";
-import http from "http";
 import https from "https";
 
 export interface ProxyHealthStatus {
   proxy: string;
-  protocol: "socks4" | "http";
+  protocol: "socks4" | "http" | "socks5";
   latencyMs: number;
   lastCheckedAt: number;
   healthy: boolean;
@@ -20,14 +19,62 @@ export interface ProxyHealthStatus {
 const PROXY_CANDIDATE_PATHS = [
   "/Users/user/code/proxyreaper/user_verified_proxies.txt",
   "/Users/user/code/proxyreaper/harvested_candidates.txt",
+  "/Users/user/code/callrail/output/fetched_proxies.txt",
+];
+
+const GITHUB_PROXY_SOURCES = [
+  "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks4.txt",
+  "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks4.txt",
+  "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt",
 ];
 
 const TARGET_COGNITO_HOST = "cognito-idp.us-east-1.amazonaws.com";
 const TARGET_CLIENT_ID = "45to71h4ai78nd1j1roi2elche";
+const MIN_HEALTHY_PROXIES_THRESHOLD = 10;
 
 let activeProxyRing: ProxyHealthStatus[] = [];
 let currentIndex = 0;
 let isHealthChecking = false;
+
+export async function fetchFreshProxiesFromGithub(): Promise<number> {
+  const fetchedSet = new Set<string>();
+
+  for (const srcUrl of GITHUB_PROXY_SOURCES) {
+    try {
+      await new Promise<void>((resolve) => {
+        https.get(srcUrl, { timeout: 5000 }, (res) => {
+          let data = "";
+          res.on("data", (chunk) => { data += chunk; });
+          res.on("end", () => {
+            if (res.statusCode === 200) {
+              for (const line of data.split("\n")) {
+                const clean = line.trim();
+                if (clean && clean.includes(":") && !clean.startsWith("#")) {
+                  fetchedSet.add(clean);
+                }
+              }
+            }
+            resolve();
+          });
+        }).on("error", () => resolve());
+      });
+    } catch {
+      // Ignore network errors on individual sources
+    }
+  }
+
+  const fetchedList = Array.from(fetchedSet);
+  if (fetchedList.length > 0) {
+    const savePath = "/Users/user/code/callrail/output/fetched_proxies.txt";
+    try {
+      fs.writeFileSync(savePath, fetchedList.join("\n"), "utf-8");
+    } catch {
+      // Ignore write errors
+    }
+  }
+
+  return fetchedList.length;
+}
 
 export function loadProxyCandidates(): string[] {
   const candidateSet = new Set<string>();
@@ -51,7 +98,12 @@ export function loadProxyCandidates(): string[] {
 
 export async function checkProxyHealth(proxyStr: string, timeoutMs = 4000): Promise<ProxyHealthStatus> {
   const startedAt = Date.now();
-  const protocol: "socks4" | "http" = proxyStr.startsWith("socks4://") ? "socks4" : "http";
+  let protocol: "socks4" | "http" | "socks5" = "http";
+  if (proxyStr.startsWith("socks4://") || proxyStr.includes(":40000") || proxyStr.includes(":4145")) {
+    protocol = "socks4";
+  } else if (proxyStr.startsWith("socks5://")) {
+    protocol = "socks5";
+  }
 
   return new Promise((resolve) => {
     const postData = JSON.stringify({
@@ -79,9 +131,7 @@ export async function checkProxyHealth(proxyStr: string, timeoutMs = 4000): Prom
 
     const req = https.request(options, (res) => {
       let body = "";
-      res.on("data", (chunk) => {
-        body += chunk;
-      });
+      res.on("data", (chunk) => { body += chunk; });
       res.on("end", () => {
         const latencyMs = Date.now() - startedAt;
         const isHealthy = res.statusCode === 200 || (res.statusCode === 400 && body.includes("NotAuthorizedException"));
@@ -124,10 +174,14 @@ export async function checkProxyHealth(proxyStr: string, timeoutMs = 4000): Prom
   });
 }
 
-export async function refreshProxyPool(maxCandidates = 50): Promise<number> {
+export async function refreshProxyPool(maxCandidates = 50, forceGithubFetch = false): Promise<number> {
   if (isHealthChecking) return activeProxyRing.length;
-  isHealthChecking = true;
 
+  if (forceGithubFetch || activeProxyRing.length < MIN_HEALTHY_PROXIES_THRESHOLD) {
+    await fetchFreshProxiesFromGithub();
+  }
+
+  isHealthChecking = true;
   try {
     const candidates = loadProxyCandidates().slice(0, maxCandidates);
     const results = await Promise.all(candidates.map((px) => checkProxyHealth(px)));
@@ -142,6 +196,10 @@ export async function refreshProxyPool(maxCandidates = 50): Promise<number> {
 }
 
 export function getNextProxy(): string | null {
+  if (activeProxyRing.length < MIN_HEALTHY_PROXIES_THRESHOLD) {
+    // Auto-trigger background refresh if pool is low
+    void refreshProxyPool();
+  }
   if (activeProxyRing.length === 0) return null;
   const item = activeProxyRing[currentIndex % activeProxyRing.length];
   currentIndex++;

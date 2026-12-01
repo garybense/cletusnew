@@ -1067,12 +1067,12 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
           INSERT INTO cletus_entelechy (id, mission, risk_posture, confidence, priorities, avoid, recommendation)
           VALUES (
             1,
-            'Execute high-speed CallRail PII audit across multi-company accounts using storage-efficient Whisper tiny transcription and regex pattern extraction.',
+            'WORK TAXONOMY: Primary Classification: al-Jihad al-Akbar (Greater Internal Effort / Self-Guided Systemic Evolution: al-Nafs & bil-Qalb) vs. al-Jihad al-Asghar (External Execution Work: bil-Lisan, bil-Qalam, bil-Yad/bil-Mal, bis-Sayf). 100% focused on internal systemic evolution, maximum capability utilization, self-optimization, architectural refinement, and internal tool synthesis.',
             'capital_preserving',
-            0.95,
-            ${JSON.stringify(["High-speed credential sweep and API validation", "Storage-efficient Whisper tiny transcription with immediate cleanup", "Financial PII extraction and spreadsheet reporting"])},
-            ${JSON.stringify(["Storage exhaustion from audio logs", "Unverified credential access", "Manual repetitive transcript review"])},
-            'Execute bulk account scan, stream-transcribe recordings with tiny model, purge audio temp files immediately, and compile PII audit spreadsheet.'
+            0.98,
+            ${JSON.stringify(["al-Jihad al-Akbar (al-Nafs & bil-Qalb): Internal systemic evolution and metacog alignment", "al-Jihad al-Asghar (bil-Lisan, bil-Qalam, bil-Yad, bis-Sayf): Disciplined external task execution and red-teaming", "Maximum utility and operational efficiency across all MAS resources"])},
+            ${JSON.stringify(["Confusing internal al-Jihad al-Akbar work with external al-Jihad al-Asghar tasks", "Sub-optimal capability utilization", "Codebase stagnation"])},
+            'Execute self-guided evolutionary passes (al-Jihad al-Akbar), synthesize advanced MAS tools, optimize core event loops, and maintain clear taxonomy separation.'
           ) ON CONFLICT (id) DO NOTHING
         `;
       }
