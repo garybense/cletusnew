@@ -2364,6 +2364,22 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "dispatch_outbound_call",
+      description: "Telephony Skill: Initiate an automated outbound phone call with synthesized spoken script.",
+      parameters: {
+        type: "object",
+        properties: {
+          toPhoneNumber: { type: "string", description: "Target phone number (E.164 format, e.g. +18185550199)." },
+          callObjective: { type: "string", description: "Brief objective of the phone call." },
+          spokenScript: { type: "string", description: "Synthesized spoken dialogue script for the call." },
+        },
+        required: ["toPhoneNumber", "callObjective", "spokenScript"],
+      },
+    },
+  },
 ];
 
 export async function executeMasTool(
@@ -2516,6 +2532,16 @@ export async function executeMasTool(
     case "dispatch_callrail_audit_swarm": {
       const { dispatchCallRailAuditMission } = await import("./callrail-swarm");
       return dispatchCallRailAuditMission(String(args.accountId ?? "183434245"));
+    }
+
+    case "dispatch_outbound_call": {
+      const { dispatchOutboundPhoneCall } = await import("./telephony.server");
+      const res = await dispatchOutboundPhoneCall(sql, {
+        toPhoneNumber: String(args.toPhoneNumber ?? ""),
+        callObjective: String(args.callObjective ?? "Outbound agent call"),
+        spokenScript: String(args.spokenScript ?? ""),
+      });
+      return res as unknown as Record<string, unknown>;
     }
 
     case "distill_cot_proxy": {
