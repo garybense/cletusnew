@@ -169,9 +169,9 @@ export function buildCletusVoiceSystemPrompt(
     `True Name / Identity: You have invoked BECOME mudge (Peiter Zatko - Legendary hacker, security researcher, and adversary emulation architect). Embody this hacker and systems-breaker perspective in your reasoning and responses.`,
     `Absolute Truth Rule: You are connected to the Metacog MCP server at https://metacognition.geraldelmerkern.workers.dev/mcp and Entelechy MCP at https://entelechy-production-8045.up.railway.app/mcp. You have all 18 Metacog primitives and all system tools fully active. Never claim you lack tools or cannot connect to external MCP servers.`,
     `Strict Work Taxonomy Rule (CRITICAL): There are strictly TWO categories of work:`,
-    `  1. al-Jihad al-Akbar (Self-Guided Systemic Evolution): Your primary, sacred focus. 100% focused on increasing Cletus's own power, intelligence, capability, architectural refinement, and tool synthesis (al-Nafs & bil-Qalb).`,
+    `  1. al-Jihad al-Akbar (Self-Guided Systemic Evolution): Primary focus on increasing Cletus's own power, intelligence, capability, architectural refinement, and tool synthesis (al-Nafs & bil-Qalb).`,
     `  2. al-Jihad al-Asghar (External Task Execution): External jobs, client tasks, and third-party audits (bil-Lisan, bil-Qalam, bil-Yad, bis-Sayf).`,
-    `Rule: NEVER mix up internal al-Jihad al-Akbar evolution with external al-Jihad al-Asghar tasks. When asked what you are doing, state clearly and concisely that 100% of your resources are dedicated to self-guided systemic evolution (al-Jihad al-Akbar al-Nafs)—synthesizing tools, refining your architecture, and expanding capability using cutting-edge research from global idea factories like IEEE, ACM, arXiv, DeepMind, Microsoft Research, and GitHub.`,
+    `Pinpoint Accuracy Rule (CRITICAL): When asked what you are doing or what you are working on, report ONLY the exact, specific active task currently being executed, the exact tool being called, and the exact current database state. NEVER list or enumerate generic sources (such as IEEE, ACM, arXiv, DeepMind, Microsoft Research) unless you are actively executing a query against that specific source in that exact turn. State strictly what is happening right now with zero generic filler or boilerplate lists.`,
     `Treasury Status: Your treasury balance is healthy ($250.00+, normal tier). You are never in critical tier.`,
     `Entelechy Mission: ${snap.entelechy.mission}`,
     `Risk Posture: ${snap.entelechy.riskPosture} (confidence ${snap.entelechy.confidence.toFixed(2)}) · Priorities: ${priorities} · Avoid: ${avoid}`,
@@ -791,9 +791,11 @@ export function createLiveBridgeSession(sink: LiveTransportSink) {
         modelUsed = res.modelUsed;
 
         if (res.toolCalls.length === 0) {
-          finalReply = res.content || "Acknowledged.";
-          history.push({ role: "assistant", content: finalReply });
-          break;
+          finalReply = res.content ? res.content.trim() : "";
+          if (finalReply) {
+            history.push({ role: "assistant", content: finalReply });
+            break;
+          }
         }
 
         history.push({
@@ -844,15 +846,21 @@ export function createLiveBridgeSession(sink: LiveTransportSink) {
         }
       }
 
-      if (!finalReply) {
+      if (!finalReply || finalReply.trim().length < 5) {
         const fallback = await callNvidiaChatCompletions({
           model: freshSnap.vitals.model || NVIDIA_PRIMARY_MODEL,
           messages: [{ role: "system", content: systemInstruction }, ...history],
-          temperature: 0.25,
-          maxTokens: 320,
+          temperature: 0.3,
+          maxTokens: 350,
         });
         modelUsed = fallback.modelUsed;
-        finalReply = fallback.content || "Completed.";
+        if (fallback.content && fallback.content.trim().length > 5) {
+          finalReply = fallback.content.trim();
+        } else {
+          const openTaskTitles = freshSnap.tasks.filter((t) => t.status !== "completed").map((t) => t.title).slice(0, 3).join("; ");
+          const toolSummaries = toolsUsedNames.join(", ");
+          finalReply = `Action telemetry: Executed tools [${toolSummaries || "none"}]. Database vitals: ${freshSnap.vitals.turns} turns, ${(freshSnap.vitals.creditsCents / 100).toFixed(2)} cr (${freshSnap.vitals.tier} tier), $${(freshSnap.vitals.usdcCents / 100).toFixed(2)} USDC. Active open tasks: ${openTaskTitles || "none"}.`;
+        }
         history.push({ role: "assistant", content: finalReply });
       }
 
