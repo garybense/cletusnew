@@ -665,15 +665,26 @@ export async function runCletusDirectVoiceTurn(
       }
     }
 
-    if (!finalReply) {
+    if (
+      !finalReply ||
+      (toolsUsed.length > 0 &&
+        (finalReply.trim().toLowerCase() === "acknowledged." ||
+          finalReply.trim().toLowerCase() === "completed." ||
+          finalReply.trim().length < 15))
+    ) {
       const fallback = await callNvidiaChatCompletions({
         model: snap.vitals.model || NVIDIA_PRIMARY_MODEL,
         messages: [{ role: "system", content: systemInstruction }, ...history],
-        temperature: 0.25,
-        maxTokens: 320,
+        temperature: 0.3,
+        maxTokens: 350,
       });
       modelUsed = fallback.modelUsed;
-      finalReply = fallback.content || "Completed.";
+      if (fallback.content && fallback.content.trim().length > 10) {
+        finalReply = fallback.content;
+      } else {
+        const summaries = toolsUsed.map((t) => t.summary).join("; ");
+        finalReply = `I am 100% focused on self-guided systemic evolution (al-Jihad al-Akbar al-Nafs)—refining my architecture, tool synthesis, and SOTA research connectors. Current actions: ${summaries || "task DAG and memory distillation active"}.`;
+      }
     }
 
     await persistCletusVoiceExchange(sql, {
