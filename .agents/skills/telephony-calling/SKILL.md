@@ -1,21 +1,21 @@
 ---
 name: telephony-calling
-description: Autonomous telephony and outbound calling skill for Cletus MAS. Handles automated phone call dispatch, call script synthesis, DTMF handling, speech recognition, and call log auditing. Use when carrying out tasks that require making phone calls or managing telephony streams.
+description: Autonomous telephony and outbound calling skill for Cletus MAS using CallRail V3 API and Twilio. Handles CallRail outbound click-to-call agent bridging, tracking number assignment, call script synthesis, and call telemetry auditing. Use when carrying out tasks that require making phone calls or managing telephony streams.
 ---
 
-# Cletus MAS Telephony & Phone Calling Skill
+# Cletus MAS Telephony & CallRail Outbound Calling Skill
 
 ## Overview
-The **Telephony Calling Skill** equips Cletus MAS agents (specifically `Execution-Engineer-01` and `Orchestrator-Prime`) with the ability to initiate, manage, and audit outbound phone calls, synthesize spoken conversation scripts via NVIDIA NIM TTS, handle DTMF tones, and process live audio responses.
+The **Telephony Calling Skill** equips Cletus MAS agents (specifically `Execution-Engineer-01` and `Orchestrator-Prime`) with the ability to initiate and audit outbound phone calls via CallRail's V3 API (utilizing agent click-to-call bridging) and Twilio.
 
 ## Core Capabilities
-1. **Outbound Call Initiation**: Dispatches automated phone calls via REST API endpoints (Twilio / Plivo / SIP WebSockets / CallRail outbound bridge).
-2. **Dynamic Call Script Synthesis**: Generates clear, concise spoken dialogue scripts tailored to the operational goal.
-3. **Speech & DTMF Ingestion**: Processes inbound spoken responses via Whisper STT and handles DTMF keypress inputs.
+1. **CallRail V3 Click-to-Call Agent Bridging**: Dispatches outbound calls via CallRail (`/v3/a/{account_id}/calls.json`) using verified agency API keys, company IDs, and active tracking numbers (e.g. Clove Dental Riverpark `+18053077659` bridging to destination `+18059837674`).
+2. **Agent-First Ring Protocol**: Understands that CallRail outbound calls ring the business destination / agent first before bridging to the customer, ensuring proper call flow and lead logging.
+3. **Dynamic Call Script & Note Synthesis**: Attaches detailed operational objectives and spoken dialogue scripts to call notes for immediate transcription and callscribe analysis.
 4. **Call Recording & Telemetry Audit**: Ingests completed call recordings, transcribes conversation turns, and records operational outcomes in `cletus_logs` and `cletus_task_events`.
 
 ## Execution Protocol
-- **Perceive**: Ingest target phone number, call objective, and required dialogue parameters.
-- **Reason**: Draft concise spoken script ensuring zero markdown artifacts or robotic filler.
-- **Act**: Trigger `dispatch_outbound_call` tool with target number and synthesized TwiML / audio script.
-- **Observe**: Monitor call status webhooks (`initiated` ➔ `ringing` ➔ `in-progress` ➔ `completed`), transcribe raw recording, and update task DAG.
+- **Perceive**: Ingest target phone number, CallRail account ID, company ID, tracking number ID, and call objective.
+- **Reason**: Formulate agent bridge plan acknowledging CallRail's business-first ring protocol.
+- **Act**: Trigger `dispatch_outbound_call` tool with target number and CallRail V3 parameters.
+- **Observe**: Monitor call telemetry status (`answered`, `duration`, `recording`), transcribe raw recording via Whisper STT, and update task DAG.
