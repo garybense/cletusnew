@@ -637,7 +637,7 @@ export async function runCletusDirectVoiceTurn(
       modelUsed = res.modelUsed;
 
       if (res.toolCalls.length === 0) {
-        finalReply = res.content || "Acknowledged.";
+        finalReply = res.content ? res.content.trim() : "";
         break;
       }
 
@@ -665,13 +665,7 @@ export async function runCletusDirectVoiceTurn(
       }
     }
 
-    if (
-      !finalReply ||
-      (toolsUsed.length > 0 &&
-        (finalReply.trim().toLowerCase() === "acknowledged." ||
-          finalReply.trim().toLowerCase() === "completed." ||
-          finalReply.trim().length < 15))
-    ) {
+    if (!finalReply || finalReply.trim().length < 5) {
       const fallback = await callNvidiaChatCompletions({
         model: snap.vitals.model || NVIDIA_PRIMARY_MODEL,
         messages: [{ role: "system", content: systemInstruction }, ...history],
@@ -679,11 +673,12 @@ export async function runCletusDirectVoiceTurn(
         maxTokens: 350,
       });
       modelUsed = fallback.modelUsed;
-      if (fallback.content && fallback.content.trim().length > 10) {
-        finalReply = fallback.content;
+      if (fallback.content && fallback.content.trim().length > 5) {
+        finalReply = fallback.content.trim();
       } else {
-        const summaries = toolsUsed.map((t) => t.summary).join("; ");
-        finalReply = `I am 100% focused on self-guided systemic evolution (al-Jihad al-Akbar al-Nafs)—refining my architecture, tool synthesis, and SOTA research connectors. Current actions: ${summaries || "task DAG and memory distillation active"}.`;
+        const openTaskTitles = snap.tasks.filter((t) => t.status !== "completed").map((t) => t.title).slice(0, 3).join("; ");
+        const toolSummaries = toolsUsed.map((t) => t.summary).join("; ");
+        finalReply = `Action telemetry: Executed tools [${toolSummaries || "none"}]. Database vitals: ${snap.vitals.turns} turns, ${(snap.vitals.creditsCents / 100).toFixed(2)} cr (${snap.vitals.tier} tier), $${(snap.vitals.usdcCents / 100).toFixed(2)} USDC. Active open tasks: ${openTaskTitles || "none"}.`;
       }
     }
 
