@@ -3,28 +3,24 @@ import assert from "node:assert/strict";
 import { getSql } from "@/lib/db";
 import { dispatchOutboundPhoneCall } from "./telephony.server";
 
-describe("Telephony & Outbound Call Dispatch Module", () => {
-  it("dispatchOutboundPhoneCall validates target phone number and initiates call", async () => {
+describe("Telephony & Outbound Call Dispatch Module (Zero-Simulation Policy)", () => {
+  it("dispatchOutboundPhoneCall enforces zero-simulation policy and throws error when carrier credentials are missing", async () => {
     const sql = await getSql();
 
-    const res1 = await dispatchOutboundPhoneCall(sql, {
-      toPhoneNumber: "+1 818 555 0199",
-      callObjective: "Verify service status",
-      spokenScript: "Hello, this is Cletus initiating an automated verification call.",
-    });
+    // Ensure environment credentials are cleared for test
+    delete process.env.TWILIO_ACCOUNT_SID;
+    delete process.env.TWILIO_AUTH_TOKEN;
+    delete process.env.TWILIO_PHONE_NUMBER;
 
-    assert.equal(res1.ok, true);
-    assert.equal(res1.status, "initiated");
-    assert.ok(res1.callSid.startsWith("CA"));
-    assert.ok(res1.summary.includes("initiated"));
-
-    const res2 = await dispatchOutboundPhoneCall(sql, {
-      toPhoneNumber: "123",
-      callObjective: "Invalid number test",
-      spokenScript: "Test script",
-    });
-
-    assert.equal(res2.ok, false);
-    assert.equal(res2.status, "failed");
+    await assert.rejects(
+      async () => {
+        await dispatchOutboundPhoneCall(sql, {
+          toPhoneNumber: "+19712178762",
+          callObjective: "Zero simulation enforcement test",
+          spokenScript: "Test script",
+        });
+      },
+      /Zero-Simulation Policy Enforcement/i,
+    );
   });
 });
