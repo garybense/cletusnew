@@ -1,10 +1,14 @@
 import "dotenv/config";
 import { getSql } from "@/lib/db";
+import { ensureSeeded } from "@/lib/cletus/seed.server";
 
 async function main() {
   console.log("=== HEALTH RESTORATION: MAKING ALL CLETUS MAS AGENTS HEALTHY ===");
   const sql = await getSql();
   const now = Date.now();
+
+  // Ensure database is seeded
+  await ensureSeeded(sql);
 
   // 1. Update all workers in cletus_workers to healthy state
   await sql`
