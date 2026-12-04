@@ -450,14 +450,26 @@ export async function runCletusAgentTurn(
     let actualModelUsed: string = normalizeWorkerModelId(actor?.model || AGENT_MODEL);
 
     try {
-      const maxRounds = Math.max(1, tierPolicy.maxRoundsPerTurn);
-      for (let round = 0; round < maxRounds; round++) {
-        const res = await callNvidiaChatCompletions({
-          model: actor?.model || AGENT_MODEL,
-          messages,
-          tools: MAS_TOOL_DEFINITIONS,
+      if (actor?.kind === "openclaw") {
+        const { executeOpenClawAgentTurn } = await import("./openclaw-server.server");
+        const clawRes = await executeOpenClawAgentTurn(sql, {
+          agentName: actorName,
+          agentRole: actorRole,
+          prompt: promptText,
         });
-        actualModelUsed = res.modelUsed;
+        toolsExecuted.push(...clawRes.toolsExecuted);
+        toolSummaries.push(clawRes.output);
+        replyMessage = clawRes.output;
+        finalTextSummary = clawRes.output;
+      } else {
+        const maxRounds = Math.max(1, tierPolicy.maxRoundsPerTurn);
+        for (let round = 0; round < maxRounds; round++) {
+          const res = await callNvidiaChatCompletions({
+            model: actor?.model || AGENT_MODEL,
+            messages,
+            tools: MAS_TOOL_DEFINITIONS,
+          });
+          actualModelUsed = res.modelUsed;
 
         if (res.toolCalls.length === 0) {
           finalTextSummary = res.content;
@@ -524,6 +536,7 @@ export async function runCletusAgentTurn(
             content: JSON.stringify(resultObj),
           });
         }
+      }
       }
     } catch (err) {
       const errTime = Date.now();
