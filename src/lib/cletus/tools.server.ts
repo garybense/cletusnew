@@ -2380,6 +2380,30 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "gw_list_endpoints",
+      description: "Ngrok MCP: List active ngrok endpoints across your account.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "platform_whoami",
+      description: "Ngrok MCP: Get authenticated ngrok user and team details.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "ngrok_usage",
+      description: "Ngrok MCP: Query account bandwidth, limits, and usage metrics.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
 ];
 
 export async function executeMasTool(
@@ -2413,6 +2437,24 @@ export async function executeMasTool(
     await sql`
       INSERT INTO cletus_logs (id, at, level, source, message)
       VALUES (${nid("log")}, ${now}, 'info', 'metacog', ${`${actorName} invoked Metacog primitive '${toolName}'`})
+    `;
+    return { ok: true, result: res.result };
+  }
+
+  const NGROK_TOOL_NAMES = new Set([
+    "gw_list_endpoints", "platform_whoami", "ngrok_traffic_inspector", "ngrok_usage", "gw_list_domains"
+  ]);
+
+  if (NGROK_TOOL_NAMES.has(toolName)) {
+    const { callNgrokMcpTool } = await import("./ngrok-mcp-client");
+    const oauthToken = String(args.oauthToken ?? process.env.NGROK_OAUTH_TOKEN ?? "");
+    const res = await callNgrokMcpTool(toolName, args, oauthToken);
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+    await sql`
+      INSERT INTO cletus_logs (id, at, level, source, message)
+      VALUES (${nid("log")}, ${now}, 'info', 'ngrok', ${`${actorName} invoked Ngrok MCP tool '${toolName}'`})
     `;
     return { ok: true, result: res.result };
   }
