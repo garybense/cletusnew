@@ -1,0 +1,83 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cletus MAS Enterprise API",
+    "description": "Complete functional REST API for interfacing ChatGPT, external LLM clients, and local network systems with Cletus Multi-Agent System (MAS).",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Network Development Server"
+    }
+  ],
+  "paths": {
+    "/api/mas/turn": {
+      "post": {
+        "summary": "Execute Autonomous MAS Turn",
+        "description": "Instructs Cletus MAS to execute an autonomous multi-agent cognitive turn based on a decree or mission objective.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decreeText": {
+                    "type": "string",
+                    "description": "Plain text operator directive or mission decree."
+                  },
+                  "missionObjective": {
+                    "type": "string",
+                    "description": "Target mission ID (e.g. msn_core_01)."
+                  },
+                  "forceEvolution": {
+                    "type": "boolean",
+                    "description": "Force self-guided evolutionary pass."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autonomous turn successfully executed."
+          }
+        }
+      }
+    },
+    "/api/agent/turn": {
+      "post": {
+        "summary": "Execute Single Agent Turn",
+        "description": "Routes a direct reasoning turn to a specific Cletus SWARM agent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentName": {
+                    "type": "string",
+                    "description": "Name of agent (e.g. Execution-Engineer-01, Orchestrator-Prime)."
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "description": "Task prompt for the agent."
+                  }
+                },
+                "required": ["agentName", "prompt"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agent turn completed."
+          }
+        }
+      }
+    }
+  }
+}

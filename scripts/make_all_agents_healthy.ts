@@ -20,13 +20,14 @@ async function main() {
         task = 'Standby — ready for assignment'
   `;
 
-  // 2. Ensure vitals are in running state with full reserves
+  // 2. Ensure vitals are in running state with full reserves and auto_loop enabled
   await sql`
     UPDATE cletus_vitals
     SET state = 'running',
         credits_cents = GREATEST(credits_cents, 25000),
         reserve_cents = 1000,
-        paused = FALSE
+        paused = FALSE,
+        auto_loop = TRUE
     WHERE id = 1
   `;
 

@@ -324,7 +324,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
           ) VALUES (
             1, 'Cletus', 'running', 'nvidia/llama-3.3-nemotron-super-49b-v1', 18420, 1240, 1000,
             12, ${startedAt}, ${null}, ${CREATOR_ADDR}, 'CLETUS-CORE-01', ${false},
-            ${false}, 'msn_core_01', ${false}
+            ${true}, 'msn_core_01', ${false}
           ) ON CONFLICT (id) DO NOTHING
         `;
       }
