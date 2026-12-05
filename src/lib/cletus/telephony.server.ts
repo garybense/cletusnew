@@ -50,13 +50,15 @@ export async function dispatchOutboundPhoneCall(
 
   // Live Telnyx TeXML Outbound Call Dispatch
   const telnyxUrl = `https://api.telnyx.com/v2/texml/calls/${texmlAppId}`;
-  const texmlXml = `<Response><Say voice="Polly.Matthew" language="en-US">${params.spokenScript}</Say><Gather input="speech dtmf" speechTimeout="auto"><Say voice="Polly.Matthew" language="en-US">Please speak after the tone. Cletus is listening.</Say></Gather></Response>`;
+  const webhookUrl = "http://192.168.0.156:3000/api/telephony/gather";
+
+  const texmlXml = `<Response><Record action="${webhookUrl}" recordInLine="true" maxLength="300" /><Say voice="Polly.Matthew" language="en-US">${params.spokenScript}</Say><Gather input="speech dtmf" action="${webhookUrl}" method="POST" speechTimeout="auto"><Say voice="Polly.Matthew" language="en-US">Please speak after the tone. Cletus is listening.</Say></Gather></Response>`;
 
   const payload = {
     To: cleanTo,
     From: telnyxNumber,
     Texml: texmlXml,
-    Url: "https://httpbin.org/post",
+    Url: webhookUrl,
   };
 
   const res = await fetch(telnyxUrl, {
