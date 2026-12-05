@@ -2404,6 +2404,14 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
       parameters: { type: "object", properties: {}, required: [] },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "manage_ngrok_tunnels",
+      description: "Ngrok Operations: Query local active ngrok tunnels and public webhook ingress URLs.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
 ];
 
 export async function executeMasTool(
@@ -2545,6 +2553,12 @@ export async function executeMasTool(
       const { auditCognitiveSecurity } = await import("./cogsec");
       const res = auditCognitiveSecurity(String(args.targetDescription ?? ""));
       return { ok: true, ...res };
+    }
+
+    case "manage_ngrok_tunnels": {
+      const { logNgrokStatus } = await import("./ngrok.server");
+      const res = await logNgrokStatus(sql);
+      return res as unknown as Record<string, unknown>;
     }
 
     case "consult_oracle": {
