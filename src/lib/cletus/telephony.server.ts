@@ -69,9 +69,11 @@ export async function dispatchOutboundPhoneCall(
     const url = `https://api.callrail.com/v3/a/ACC52693f990d2d4ac5a2f2f3e5f97917de/calls.json`;
     const telnyxUrl = `https://api.telnyx.com/v2/texml/calls/${texmlAppId}`;
 
+    const texmlXml = `<Response><Say voice="Polly.Matthew" language="en-US">${params.spokenScript}</Say></Response>`;
     const payload = {
       To: cleanTo,
       From: telnyxNumber,
+      Texml: texmlXml,
       Url: "https://httpbin.org/post",
     };
 
