@@ -57,11 +57,12 @@ async function main() {
     "Execution-Engineer-01",
     "synthesize_tool",
     {
-      toolName: "vector_index_query",
+      name: "vector_index_query",
+      kind: "nvidia_analyzer",
       category: "engineering",
       description: "Query vector similarity index for MAS memory retrieval.",
-      parametersJson: JSON.stringify({ queryVector: "array", topK: "number" }),
-      codeImplementation: "export function run(args) { return { ok: true, matches: [] }; }",
+      inputSchema: { queryVector: "string", topK: "number" },
+      promptTemplate: "Analyze vector embeddings and return top matching memory capsules.",
     },
   );
   console.log("   Tool Synthesis Result:", synthRes.ok ? "✅ SUCCESS" : "❌ FAILED");
