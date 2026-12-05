@@ -1,7 +1,7 @@
 /**
  * Cletus MAS Telephony & Outbound Call Dispatch Server Module (100% Real Live Integration)
  * Enforces zero-simulation policy. Connects exclusively to Telnyx v2 Call Control API
- * to execute clean, professional outbound PSTN voice calls without carrier pre-announcements or voicemail prompts.
+ * to execute live outbound PSTN voice calls with immediate server-driven speech actions.
  */
 import type { Sql } from "@/lib/db";
 import { nid } from "./format";
@@ -48,7 +48,7 @@ export async function dispatchOutboundPhoneCall(
     throw new Error("Telnyx API key is missing. Zero-simulation policy strictly forbids mock call dispatches.");
   }
 
-  // Live Telnyx Call Control Outbound Call Dispatch (Zero carrier disclaimer / zero voicemail prompt)
+  // Live Telnyx Call Control Outbound Call Dispatch with Ngrok Webhook
   const telnyxUrl = "https://api.telnyx.com/v2/calls";
   const webhookUrl = "https://aggregate-plastic-quack.ngrok-free.dev/api/telephony/gather";
 
