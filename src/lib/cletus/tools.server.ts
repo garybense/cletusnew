@@ -2412,6 +2412,20 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
       parameters: { type: "object", properties: {}, required: [] },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "scan_api_keys",
+      description: "APIKeyScanr: Scan target directory for exposed API keys and validate them against live inference endpoints.",
+      parameters: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "Target directory path to scan." },
+        },
+        required: ["targetPath"],
+      },
+    },
+  },
 ];
 
 export async function executeMasTool(
@@ -2559,6 +2573,19 @@ export async function executeMasTool(
       const { logNgrokStatus } = await import("./ngrok.server");
       const res = await logNgrokStatus(sql);
       return res as unknown as Record<string, unknown>;
+    }
+
+    case "scan_api_keys": {
+      const targetPath = String(args.targetPath || process.cwd());
+      try {
+        const { execSync } = await import("child_process");
+        const scriptPath = "/Users/user/code/l33t_APIKeyScanr/l33t_APIKeyScanr.py";
+        const cmd = `python3 ${scriptPath} --target ${targetPath} --json`;
+        const stdout = execSync(cmd, { encoding: "utf-8", timeout: 15_000 });
+        return { ok: true, output: stdout.slice(0, 4000) };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
     }
 
     case "consult_oracle": {
