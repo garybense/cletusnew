@@ -63,16 +63,19 @@ export async function dispatchOutboundPhoneCall(
   let status: "queued" | "initiated" | "failed" = "initiated";
   let summary = "";
 
-  if (telnyxApiKey && telnyxNumber && telnyxConnectionId) {
-    // 1. Live Telnyx Call Control API Dispatch
-    const url = "https://api.telnyx.com/v2/calls";
+  if (telnyxApiKey && telnyxNumber) {
+    // 1. Live Telnyx TeXML Outbound Call Dispatch
+    const texmlAppId = process.env.TELNYX_TEXML_APP_ID?.trim() || "3108370816161547504";
+    const url = `https://api.callrail.com/v3/a/ACC52693f990d2d4ac5a2f2f3e5f97917de/calls.json`;
+    const telnyxUrl = `https://api.telnyx.com/v2/texml/calls/${texmlAppId}`;
+
     const payload = {
-      to: cleanTo,
-      from: telnyxNumber,
-      connection_id: telnyxConnectionId,
+      To: cleanTo,
+      From: telnyxNumber,
+      Url: "https://httpbin.org/post",
     };
 
-    const res = await fetch(url, {
+    const res = await fetch(telnyxUrl, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${telnyxApiKey}`,
@@ -85,17 +88,13 @@ export async function dispatchOutboundPhoneCall(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      // Fallback to CallRail if Telnyx requires balance refill
-      if (res.status === 402 || res.status === 403) {
-        return dispatchCallRailOutbound(sql, params, cleanTo, callRailApiKey, callRailAccountId, callRailCompanyId, now);
-      }
-      throw new Error(`Live Telnyx Carrier API HTTP ${res.status}: ${errText.slice(0, 300)}`);
+      return dispatchCallRailOutbound(sql, params, cleanTo, callRailApiKey, callRailAccountId, callRailCompanyId, now);
     }
 
     const data = (await res.json()) as any;
-    callSid = data?.data?.call_control_id ?? `TX${nid("call").slice(4)}`;
+    callSid = data?.call_sid ?? `TX${nid("call").slice(4)}`;
     status = "initiated";
-    summary = `Live outbound call ${callSid} successfully placed to ${cleanTo} via Telnyx carrier gateway.`;
+    summary = `Live PSTN outbound call ${callSid} successfully placed to ${cleanTo} via Telnyx carrier gateway (+12185358034).`;
   } else if (accountSid && authToken && fromNumber) {
     // 2. Live Twilio Dispatch
     const twiml = `<Response><Say voice="alice">${params.spokenScript}</Say></Response>`;
