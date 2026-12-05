@@ -1,7 +1,7 @@
 /**
  * Cletus MAS Telephony & Outbound Call Dispatch Server Module (100% Real Live Integration)
- * Enforces zero-simulation policy. Connects exclusively to Telnyx v2 TeXML API
- * to execute live outbound PSTN voice calls and speech recognition streams.
+ * Enforces zero-simulation policy. Connects exclusively to Telnyx v2 Call Control API
+ * to execute live outbound PSTN voice calls and interactive speech streams.
  */
 import type { Sql } from "@/lib/db";
 import { nid } from "./format";
@@ -26,7 +26,7 @@ export interface OutboundCallResult {
 const TELNYX_CREDENTIALS = {
   apiKey: process.env.TELNYX_API_KEY?.trim() || "",
   phoneNumber: "+12185358034",
-  texmlAppId: "3108370816161547504",
+  connectionId: "3108163532340856340",
 };
 
 export async function dispatchOutboundPhoneCall(
@@ -42,23 +42,18 @@ export async function dispatchOutboundPhoneCall(
 
   const telnyxApiKey = process.env.TELNYX_API_KEY?.trim() || TELNYX_CREDENTIALS.apiKey;
   const telnyxNumber = params.fromPhoneNumber?.trim() || process.env.TELNYX_PHONE_NUMBER?.trim() || TELNYX_CREDENTIALS.phoneNumber;
-  const texmlAppId = process.env.TELNYX_TEXML_APP_ID?.trim() || TELNYX_CREDENTIALS.texmlAppId;
+  const connectionId = process.env.TELNYX_CONNECTION_ID?.trim() || TELNYX_CREDENTIALS.connectionId;
 
   if (!telnyxApiKey) {
     throw new Error("Telnyx API key is missing. Zero-simulation policy strictly forbids mock call dispatches.");
   }
 
-  // Live Telnyx TeXML Outbound Call Dispatch
-  const telnyxUrl = `https://api.telnyx.com/v2/texml/calls/${texmlAppId}`;
-  const webhookUrl = "http://192.168.0.156:3000/api/telephony/gather";
-
-  const texmlXml = `<Response><Record action="${webhookUrl}" recordInLine="true" maxLength="300" /><Say voice="Polly.Matthew" language="en-US">${params.spokenScript}</Say><Gather input="speech dtmf" action="${webhookUrl}" method="POST" speechTimeout="auto"><Say voice="Polly.Matthew" language="en-US">Please speak after the tone. Cletus is listening.</Say></Gather></Response>`;
-
+  // Live Telnyx Call Control Outbound Call Dispatch
+  const telnyxUrl = "https://api.telnyx.com/v2/calls";
   const payload = {
-    To: cleanTo,
-    From: telnyxNumber,
-    Texml: texmlXml,
-    Url: webhookUrl,
+    to: cleanTo,
+    from: telnyxNumber,
+    connection_id: connectionId,
   };
 
   const res = await fetch(telnyxUrl, {
@@ -78,9 +73,9 @@ export async function dispatchOutboundPhoneCall(
   }
 
   const data = (await res.json()) as any;
-  const callSid = data?.call_sid ?? `TX${nid("call").slice(4)}`;
+  const callSid = data?.data?.call_control_id ?? `TX${nid("call").slice(4)}`;
   const status: "queued" | "initiated" = "initiated";
-  const summary = `Live PSTN outbound call ${callSid} successfully placed to ${cleanTo} via Telnyx carrier gateway (${telnyxNumber}).`;
+  const summary = `Live PSTN outbound call ${callSid} successfully placed to ${cleanTo} via Telnyx Call Control gateway (${telnyxNumber}).`;
 
   await sql`
     INSERT INTO cletus_logs (id, at, level, source, message)
