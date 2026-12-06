@@ -49,12 +49,16 @@ Cletus ain't your average script that sits around beggin' for API credits — th
 
 ---
 
-## 🚀 Recent Capabilities & Integrations (v3.0)
+## 🚀 Recent Capabilities & Integrations (v3.5)
 
+- **Telnyx PSTN Voice Telephony**: Two-way interactive phone calls via Telnyx TeXML & Call Control gateway (`+12185358034`), zero-silence proactive speech triggers, and disabled machine detection to eliminate voicemail prompts.
+- **Universal Agent Mesh Inheritance**: 100% tool, skill, and capability access shared across all 6 specialist agent roles (`Orchestrator-Prime`, `Treasury-Governor-01`, `Execution-Engineer-01`, `Research-Specialist-01`, `Verification-Auditor-01`, `Systems-Worker-02`) with P0 Inter-Agent Bus handoffs (`handoff_to_agent`).
+- **124 Registered Agent Skills**: Comprehensive skill library (`.agents/skills/`) covering Cognitive Security, SAT, OSINT, Critical Review, Counterintelligence, Telephony, and Ngrok Operations.
+- **Ngrok Operations & MCP Integration**: Public HTTPS tunnel exporter and ngrok MCP server connection (`https://mcp.ngrok.com/mcp`) for Traffic Inspector auditing and endpoint monitoring.
+- **APIKeyScanr Security Suite (`l33t_APIKeyScanr.py`)**: Multi-threaded credential discovery engine and live provider validator integrated directly into `cletus_tools`.
+- **9 Validated NVIDIA NIM Models**: OpenClaw SWARM Gateway hosting 9 tested inference models (`nvidia/nemotron-3-ultra-550b-a55b`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, etc.).
 - **Metacog Subsystem Integration**: Full access to all **18 metacognitive primitives** (`feel`, `drugs`, `become` [mudge], `name`, `ritual`, `counterfactual`, `deconstruct`, `synthesis`, `fork`, `measure`, `tether`, `soul`, `molt`, `recall`, `compass`, `commune`, `listen`, `ping`) hosted at `https://metacognition.geraldelmerkern.workers.dev/mcp`.
 - **NVIDIA NIM & Magpie TTS Live Voice**: Real-time voice conversation with low-latency streaming and speaker-state micro-muting to prevent self-echo response loops.
-- **CallRail PII Audit SWARM Engine**: High-speed multi-company PII audit and financial information extraction with storage-efficient Whisper `tiny` transcription and immediate audio cleanup.
-- **MemorySanitizer Interceptor**: Automated insertion-time filtering blocking meta-commentary, build status notices, and conversational fluff.
 
 ---
 
