@@ -149,6 +149,44 @@ const LIVE_VOICE_TOOLS: NvidiaToolDefinition[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "dispatch_outbound_call",
+      description: "Telephony Skill: Initiate an automated outbound phone call with synthesized spoken script.",
+      parameters: {
+        type: "object",
+        properties: {
+          toPhoneNumber: { type: "string", description: "Target phone number (E.164 format, e.g. +12535487884)." },
+          callObjective: { type: "string", description: "Brief objective of the phone call." },
+          spokenScript: { type: "string", description: "Synthesized spoken dialogue script for the call." },
+        },
+        required: ["toPhoneNumber", "callObjective", "spokenScript"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "manage_ngrok_tunnels",
+      description: "Ngrok Operations: Query active ngrok tunnels and public webhook ingress URLs.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "scan_api_keys",
+      description: "APIKeyScanr: Scan workspace for exposed API keys and validate them against live endpoints.",
+      parameters: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "Target directory path to scan." },
+        },
+        required: ["targetPath"],
+      },
+    },
+  },
 ];
 
 export function buildCletusVoiceSystemPrompt(
@@ -550,6 +588,34 @@ async function executeLiveToolCall(
       summary: `queued ${workId}`,
       mutated: true,
     };
+  }
+
+  if (name === "dispatch_outbound_call") {
+    const { dispatchOutboundPhoneCall } = await import("./telephony.server");
+    const res = await dispatchOutboundPhoneCall(sql, {
+      toPhoneNumber: String(args.toPhoneNumber ?? ""),
+      callObjective: String(args.callObjective ?? "Voice Live Telephony Test"),
+      spokenScript: String(args.spokenScript ?? "Hello from Cletus live voice session."),
+    });
+    return { response: res as unknown as Record<string, unknown>, summary: res.summary, mutated: true };
+  }
+
+  if (name === "manage_ngrok_tunnels") {
+    const { logNgrokStatus } = await import("./ngrok.server");
+    const res = await logNgrokStatus(sql);
+    return { response: res, summary: `Active ngrok tunnels: ${res.tunnels.length}`, mutated: false };
+  }
+
+  if (name === "scan_api_keys") {
+    const targetPath = String(args.targetPath || process.cwd());
+    try {
+      const { execSync } = await import("child_process");
+      const scriptPath = "/Users/user/code/l33t_APIKeyScanr/l33t_APIKeyScanr.py";
+      const stdout = execSync(`python3 ${scriptPath} --target ${targetPath} --json`, { encoding: "utf-8", timeout: 15_000 });
+      return { response: { output: stdout.slice(0, 2000) }, summary: "API Key scan completed", mutated: false };
+    } catch (err) {
+      return { response: { error: err instanceof Error ? err.message : String(err) }, summary: "API Key scan failed", mutated: false };
+    }
   }
 
   return {
