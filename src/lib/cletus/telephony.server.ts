@@ -1,7 +1,7 @@
 /**
  * Cletus MAS Telephony & Outbound Call Dispatch Server Module (100% Real Live Integration)
  * Enforces zero-simulation policy. Connects exclusively to Telnyx v2 TeXML API
- * to execute clean outbound PSTN voice calls with zero voicemail prompts and zero carrier pre-announcements.
+ * to execute clean outbound PSTN voice calls with zero voicemail prompts and active conversation gathering.
  */
 import type { Sql } from "@/lib/db";
 import { nid } from "./format";
@@ -48,18 +48,19 @@ export async function dispatchOutboundPhoneCall(
     throw new Error("Telnyx API key is missing. Zero-simulation policy strictly forbids mock call dispatches.");
   }
 
-  // Live Telnyx TeXML Outbound Call Dispatch with Clean Uninterrupted Speech (Zero Voicemail Prompts)
+  // Live Telnyx TeXML Outbound Call Dispatch with Active Conversation Loop (Zero Voicemail / Zero Leave-Message Prompts)
   const telnyxUrl = `https://api.telnyx.com/v2/texml/calls/${texmlAppId}`;
   const webhookUrl = "https://aggregate-plastic-quack.ngrok-free.dev/api/telephony/gather";
 
-  const spokenText = params.spokenScript || "Hello! This is Cletus, autonomous orchestrator of the enterprise multi-agent system. I am calling to verify live voice telephony capabilities.";
-  const texmlXml = `<Response><Say voice="Polly.Matthew" language="en-US">${spokenText}</Say></Response>`;
+  const spokenText = params.spokenScript || "Hello! This is Cletus, autonomous orchestrator of the enterprise multi-agent system. I am on the line with you now.";
+  const texmlXml = `<Response><Say voice="Polly.Matthew" language="en-US">${spokenText}</Say><Gather input="speech dtmf" action="${webhookUrl}" method="POST" timeout="15"><Say voice="Polly.Matthew" language="en-US">I am listening. Please go ahead and speak.</Say></Gather></Response>`;
 
   const payload = {
     To: cleanTo,
     From: telnyxNumber,
     Texml: texmlXml,
     Url: webhookUrl,
+    machine_detection: "disabled",
   };
 
   const res = await fetch(telnyxUrl, {
