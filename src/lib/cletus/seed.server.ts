@@ -646,6 +646,28 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
             "Execution-Engineer-01",
             1,
           ],
+          [
+            "tl_call",
+            "dispatch_outbound_call",
+            "telephony",
+            "http_json",
+            "Telephony Skill: Initiate an automated outbound phone call with synthesized spoken script via Telnyx.",
+            {},
+            { urlTemplate: "https://api.telnyx.com/v2/texml/calls/3108370816161547504", method: "POST" },
+            "Execution-Engineer-01",
+            1,
+          ],
+          [
+            "tl_ngrok",
+            "manage_ngrok_tunnels",
+            "ngrok",
+            "http_json",
+            "Ngrok Operations: Query local active ngrok tunnels and public webhook ingress URLs.",
+            {},
+            { urlTemplate: "http://127.0.0.1:4040/api/tunnels", method: "GET" },
+            "Execution-Engineer-01",
+            1,
+          ],
         ];
 
         for (const [id, name, cat, kind, desc, schema, cfg, createdBy, uses] of builtinTools) {
