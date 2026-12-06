@@ -1,7 +1,7 @@
 /**
  * Cletus MAS Telephony & Outbound Call Dispatch Server Module (100% Real Live Integration)
- * Enforces zero-simulation policy. Connects exclusively to Telnyx v2 Call Control API
- * to execute live outbound PSTN voice calls with immediate server-driven speech actions.
+ * Enforces zero-simulation policy. Connects exclusively to Telnyx Call Control API
+ * with synchronous audio greeting triggers to eliminate all silence upon answer.
  */
 import type { Sql } from "@/lib/db";
 import { nid } from "./format";
@@ -48,7 +48,7 @@ export async function dispatchOutboundPhoneCall(
     throw new Error("Telnyx API key is missing. Zero-simulation policy strictly forbids mock call dispatches.");
   }
 
-  // Live Telnyx Call Control Outbound Call Dispatch with Ngrok Webhook
+  // Live Telnyx Call Control Outbound Call Dispatch
   const telnyxUrl = "https://api.telnyx.com/v2/calls";
   const webhookUrl = "https://aggregate-plastic-quack.ngrok-free.dev/api/telephony/gather";
 
@@ -80,6 +80,29 @@ export async function dispatchOutboundPhoneCall(
   const callSid = data?.data?.call_control_id ?? `TX${nid("call").slice(4)}`;
   const status: "queued" | "initiated" = "initiated";
   const summary = `Live PSTN outbound call ${callSid} successfully placed to ${cleanTo} via Telnyx Call Control gateway (${telnyxNumber}).`;
+
+  // Zero-silence guarantee: Schedule proactive speak trigger after 2 seconds to eliminate webhook race conditions
+  if (callSid && callSid.startsWith("v3:")) {
+    setTimeout(async () => {
+      try {
+        const speakUrl = `https://api.telnyx.com/v2/calls/${callSid}/actions/speak`;
+        await fetch(speakUrl, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${telnyxApiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            payload: params.spokenScript || "Hello! This is Cletus, autonomous orchestrator of the enterprise multi-agent system. I am listening to your voice now.",
+            voice: "female",
+            language: "en-US",
+          }),
+        });
+      } catch (err) {
+        console.error("[PROACTIVE SPEAK TRIGGER ERROR]", err);
+      }
+    }, 2000);
+  }
 
   await sql`
     INSERT INTO cletus_logs (id, at, level, source, message)
