@@ -2576,12 +2576,12 @@ export async function executeMasTool(
     }
 
     case "scan_api_keys": {
-      const targetPath = String(args.targetPath || process.cwd());
+      const targetPath = String(args.targetPath || "src/lib/cletus");
       try {
         const { execSync } = await import("child_process");
         const scriptPath = "/Users/user/code/l33t_APIKeyScanr/l33t_APIKeyScanr.py";
-        const cmd = `python3 ${scriptPath} --target ${targetPath} --json`;
-        const stdout = execSync(cmd, { encoding: "utf-8", timeout: 15_000 });
+        const cmd = `python3 ${scriptPath} -p ${targetPath} -j`;
+        const stdout = execSync(cmd, { encoding: "utf-8", timeout: 30_000 });
         return { ok: true, output: stdout.slice(0, 4000) };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
