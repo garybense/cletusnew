@@ -2426,6 +2426,14 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "harvest_and_rotate_proxies",
+      description: "Proxy Reaper: Harvest live public HTTP/SOCKS proxy pools, test reachability/latency, and maintain active proxy rotation.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
 ];
 
 export async function executeMasTool(
@@ -2586,6 +2594,12 @@ export async function executeMasTool(
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
       }
+    }
+
+    case "harvest_and_rotate_proxies": {
+      const { validateAndStoreProxies } = await import("./proxy-reaper.server");
+      const res = await validateAndStoreProxies(sql);
+      return res as unknown as Record<string, unknown>;
     }
 
     case "consult_oracle": {

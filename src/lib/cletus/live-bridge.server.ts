@@ -187,6 +187,14 @@ const LIVE_VOICE_TOOLS: NvidiaToolDefinition[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "harvest_and_rotate_proxies",
+      description: "Proxy Reaper: Harvest live public HTTP/SOCKS proxy pools and maintain active rotation.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
 ];
 
 export function buildCletusVoiceSystemPrompt(
@@ -611,11 +619,17 @@ async function executeLiveToolCall(
     try {
       const { execSync } = await import("child_process");
       const scriptPath = "/Users/user/code/l33t_APIKeyScanr/l33t_APIKeyScanr.py";
-      const stdout = execSync(`python3 ${scriptPath} --target ${targetPath} --json`, { encoding: "utf-8", timeout: 15_000 });
+      const stdout = execSync(`python3 ${scriptPath} -p ${targetPath} -j`, { encoding: "utf-8", timeout: 15_000 });
       return { response: { output: stdout.slice(0, 2000) }, summary: "API Key scan completed", mutated: false };
     } catch (err) {
       return { response: { error: err instanceof Error ? err.message : String(err) }, summary: "API Key scan failed", mutated: false };
     }
+  }
+
+  if (name === "harvest_and_rotate_proxies") {
+    const { validateAndStoreProxies } = await import("./proxy-reaper.server");
+    const res = await validateAndStoreProxies(sql);
+    return { response: res as unknown as Record<string, unknown>, summary: `Harvested ${res.totalHarvested} proxies`, mutated: false };
   }
 
   return {
