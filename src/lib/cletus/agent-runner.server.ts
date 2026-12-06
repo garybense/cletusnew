@@ -257,7 +257,6 @@ export async function runCletusAgentTurn(
     const tierPolicy = getTierPolicy(initialSnapshot.vitals.tier, initialSnapshot.vitals.reserveCents);
 
     if (!tierPolicy.canRunInference) {
-      await sql`UPDATE cletus_vitals SET auto_loop = FALSE WHERE id = 1`;
       throw new Error(tierPolicy.directive);
     }
 
@@ -326,9 +325,8 @@ export async function runCletusAgentTurn(
       !opts.forceEvolution &&
       initialSnapshot.vitals.tier === "critical"
     ) {
-      await sql`UPDATE cletus_vitals SET auto_loop = FALSE WHERE id = 1`;
       throw new Error(
-        "CRITICAL SURVIVAL MODE: Background Self-Evolution auto-loop paused to protect remaining reserve floor.",
+        "CRITICAL SURVIVAL MODE: Background Self-Evolution cycle encountered critical tier threshold.",
       );
     }
 

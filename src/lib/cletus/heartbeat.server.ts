@@ -317,10 +317,6 @@ export async function runHeartbeatSweep(
 
           case "treasury_audit": {
             const tier = tierFromCredits(snap.vitals.creditsCents, snap.vitals.reserveCents);
-            if ((tier === "dead" || tier === "critical") && snap.vitals.autoLoop) {
-              await sql`UPDATE cletus_vitals SET auto_loop = FALSE WHERE id = 1`;
-              repaired += 1;
-            }
             ok = tier !== "dead" && tier !== "critical";
             const cr = (snap.vitals.creditsCents / 100).toFixed(2);
             const fl = (snap.vitals.reserveCents / 100).toFixed(2);

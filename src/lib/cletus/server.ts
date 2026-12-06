@@ -992,7 +992,6 @@ export const controlMissionServer = createServerFn({ method: "POST" })
       await sql`
         UPDATE cletus_missions SET status = 'halted', updated_at = ${now} WHERE id = ${data.missionId}
       `;
-      await sql`UPDATE cletus_vitals SET auto_loop = FALSE WHERE id = 1`;
     } else if (data.action === "resume") {
       const bump = data.extraCycles ?? 6;
       const nextMax =
@@ -1034,7 +1033,7 @@ export const toggleSleepServer = createServerFn({ method: "POST" }).handler(
       `;
     } else {
       const until = now + 30 * 60_000;
-      await sql`UPDATE cletus_vitals SET state = 'sleeping', sleep_until = ${until}, auto_loop = FALSE WHERE id = 1`;
+      await sql`UPDATE cletus_vitals SET state = 'sleeping', sleep_until = ${until} WHERE id = 1`;
       await sql`
         INSERT INTO cletus_logs (id, at, level, source, message)
         VALUES (${nid("log")}, ${now}, 'info', 'loop', 'sleep 30m · heartbeats continue, inference paused')
@@ -1050,12 +1049,12 @@ export const togglePausedServer = createServerFn({ method: "POST" }).handler(
     const { readSnapshotFromDb } = await import("./seed.server");
     const sql = await getSql();
     const now = Date.now();
-    await sql`UPDATE cletus_vitals SET paused = NOT paused, auto_loop = FALSE WHERE id = 1`;
+    await sql`UPDATE cletus_vitals SET paused = NOT paused WHERE id = 1`;
     const rows = await sql<{ paused: boolean }>`SELECT paused FROM cletus_vitals WHERE id = 1 LIMIT 1`;
     const isPaused = Boolean(rows[0]?.paused);
     await sql`
       INSERT INTO cletus_logs (id, at, level, source, message)
-      VALUES (${nid("log")}, ${now}, 'info', 'loop', ${isPaused ? "operator paused runtime polling & auto-loop" : "operator resumed runtime polling"})
+      VALUES (${nid("log")}, ${now}, 'info', 'loop', ${isPaused ? "operator paused runtime polling" : "operator resumed runtime polling"})
     `;
     return readSnapshotFromDb(sql);
   },
