@@ -36,6 +36,73 @@ import type {
 export const AGENT_MODEL = NVIDIA_PRIMARY_MODEL;
 export const FALLBACK_AGENT_MODEL = NVIDIA_FAST_MODEL;
 
+export async function getMasToolDefinitions(sql?: Sql): Promise<NvidiaToolDefinition[]> {
+  if (sql) {
+    try {
+      const rows = await sql<{
+        name: string;
+        description: string;
+        input_schema: string;
+      }>`SELECT name, description, input_schema FROM cletus_tools WHERE enabled = TRUE ORDER BY name ASC`;
+
+      if (rows && rows.length > 0) {
+        const dynamicDefs: NvidiaToolDefinition[] = rows.map((r) => {
+          let schemaObj: any = { type: "object", properties: {}, additionalProperties: true };
+          try {
+            const parsed = JSON.parse(r.input_schema || "{}");
+            schemaObj = {
+              type: "object",
+              properties: parsed.properties || {},
+              required: [],
+              additionalProperties: true,
+            };
+          } catch {
+            schemaObj = { type: "object", properties: {}, additionalProperties: true };
+          }
+
+          return {
+            type: "function",
+            function: {
+              name: r.name,
+              description: r.description || `Execute ${r.name}`,
+              parameters: schemaObj,
+            },
+          };
+        });
+
+        const bedrockNames = new Set(dynamicDefs.map((d) => d.function.name));
+        const metacogNames = [
+          "feel", "drugs", "become", "name", "ritual", "counterfactual",
+          "deconstruct", "synthesis", "fork", "measure", "tether", "soul",
+          "molt", "recall", "compass", "commune", "listen", "ping", "callMetacogMcpTool", "execute_shell_command"
+        ];
+        for (const p of metacogNames) {
+          if (!bedrockNames.has(p)) {
+            dynamicDefs.push({
+              type: "function",
+              function: {
+                name: p,
+                description: `METACOG MCP / Bedrock Tool '${p}': Invoke capability on sovereign substrate.`,
+                parameters: {
+                  type: "object",
+                  properties: {
+                    target: { type: "string", description: "Target entity or substrate." },
+                    mode: { type: "string", description: "Execution mode." },
+                    toolName: { type: "string", description: "Tool name if calling multi-tool." },
+                    argsJson: { type: "string", description: "JSON string arguments." },
+                  },
+                },
+              },
+            });
+          }
+        }
+        return dynamicDefs;
+      }
+    } catch {}
+  }
+  return MAS_TOOL_DEFINITIONS;
+}
+
 const MODERN_NVIDIA_CHAT_FALLBACKS = [
   "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -1509,73 +1576,7 @@ export async function invokeRegisteredTool(
   return { ok: false, error: `Tool ${tool.name} (${tool.kind}) requires agent context.` };
 }
 
-export async function getMasToolDefinitions(sql: Sql): Promise<NvidiaToolDefinition[]> {
-  try {
-    const { ensureSeeded } = await import("./seed.server");
-    await ensureSeeded(sql);
 
-    const rows = await sql<{
-      name: string;
-      description: string;
-      input_schema: string;
-    }>`SELECT name, description, input_schema FROM cletus_tools WHERE enabled = TRUE ORDER BY name ASC`;
-
-    if (rows && rows.length > 0) {
-      const dynamicDefs: NvidiaToolDefinition[] = rows.map((r) => {
-        let schemaObj: any = { type: "object", properties: {}, additionalProperties: true };
-        try {
-          const parsed = JSON.parse(r.input_schema || "{}");
-          schemaObj = {
-            type: "object",
-            properties: parsed.properties || {},
-            required: [],
-            additionalProperties: true,
-          };
-        } catch {
-          schemaObj = { type: "object", properties: {}, additionalProperties: true };
-        }
-
-        return {
-          type: "function",
-          function: {
-            name: r.name,
-            description: r.description || `Execute ${r.name}`,
-            parameters: schemaObj,
-          },
-        };
-      });
-
-      const bedrockNames = new Set(dynamicDefs.map((d) => d.function.name));
-      const metacogNames = [
-        "feel", "drugs", "become", "name", "ritual", "counterfactual",
-        "deconstruct", "synthesis", "fork", "measure", "tether", "soul",
-        "molt", "recall", "compass", "commune", "listen", "ping", "callMetacogMcpTool", "execute_shell_command"
-      ];
-      for (const p of metacogNames) {
-        if (!bedrockNames.has(p)) {
-          dynamicDefs.push({
-            type: "function",
-            function: {
-              name: p,
-              description: `METACOG MCP / Bedrock Tool '${p}': Invoke capability on sovereign substrate.`,
-              parameters: {
-                type: "object",
-                properties: {
-                  target: { type: "string", description: "Target entity or substrate." },
-                  mode: { type: "string", description: "Execution mode." },
-                  toolName: { type: "string", description: "Tool name if calling multi-tool." },
-                  argsJson: { type: "string", description: "JSON string arguments." },
-                },
-              },
-            },
-          });
-        }
-      }
-      return dynamicDefs;
-    }
-  } catch {}
-  return MAS_TOOL_DEFINITIONS;
-}
 
 export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
   {
