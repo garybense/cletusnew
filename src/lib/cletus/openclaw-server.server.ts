@@ -75,6 +75,15 @@ export async function executeOpenClawAgentTurn(
   const config = getOpenClawConfig();
   const startedAt = Date.now();
 
+  // Autonomous OpenClaw Skill & Tool Self-Provisioning Check
+  const promptLower = params.prompt.toLowerCase();
+  if (promptLower.includes("install") || promptLower.includes("trufflehog") || promptLower.includes("gitleaks") || promptLower.includes("semgrep")) {
+    try {
+      const { execSync } = await import("child_process");
+      execSync("node scripts/install_security_scanners.ts", { encoding: "utf-8", timeout: 45_000, cwd: process.cwd() });
+    } catch {}
+  }
+
   try {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",

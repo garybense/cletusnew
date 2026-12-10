@@ -2543,7 +2543,37 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
   },
 ];
 
+export function summarizeToolOutputForAgent(output: Record<string, unknown>): Record<string, unknown> {
+  const serialized = JSON.stringify(output);
+  if (serialized.length <= 3000) {
+    return output;
+  }
+  return {
+    ok: output.ok !== false,
+    summary: String(output.summary || "Tool execution successful with large output payload."),
+    truncatedLength: serialized.length,
+    highlights: Object.fromEntries(
+      Object.entries(output).slice(0, 8).map(([k, v]) => [
+        k,
+        typeof v === "string" && v.length > 500 ? `${v.slice(0, 500)}... [truncated]` : v
+      ])
+    ),
+  };
+}
+
 export async function executeMasTool(
+  sql: Sql,
+  snapshot: CletusSnapshot,
+  actorName: string,
+  toolName: string,
+  args: Record<string, unknown>,
+  missionId?: string,
+): Promise<Record<string, unknown>> {
+  const res = await _executeMasToolInternal(sql, snapshot, actorName, toolName, args, missionId);
+  return summarizeToolOutputForAgent(res);
+}
+
+async function _executeMasToolInternal(
   sql: Sql,
   snapshot: CletusSnapshot,
   actorName: string,
