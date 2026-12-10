@@ -1614,23 +1614,6 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
   {
     type: "function",
     function: {
-      name: "maps_grounding_research",
-      description:
-        "Run live OpenStreetMap Nominatim geospatial lookup and NVIDIA NIM synthesis to find real-world venues, addresses, and coordinates.",
-      parameters: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Place, venue, or location search query." },
-          latitude: { type: "number", description: "Optional user latitude for local bias." },
-          longitude: { type: "number", description: "Optional user longitude for local bias." },
-        },
-        required: ["query"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
       name: "fetch_public_endpoint",
       description:
         "Fetch live content from an HTTPS public endpoint (strictly SSRF-guarded against private/local networks).",
@@ -1662,54 +1645,6 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
   {
     type: "function",
     function: {
-      name: "query_pubmed_trials",
-      description:
-        "BioMed Domain: Query live NCBI PubMed E-utilities and ClinicalTrials.gov v2 API simultaneously for peer-reviewed papers and clinical studies.",
-      parameters: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Disease, drug, biomarker, or clinical endpoint query." },
-          maxResults: { type: "number", description: "1 to 8 records (default 4)." },
-        },
-        required: ["query"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "query_openfda_events",
-      description:
-        "BioMed Domain: Query live OpenFDA Drug Adverse Events (FAERS) for reaction signals and safety telemetry.",
-      parameters: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Drug medicinal product name." },
-          maxResults: { type: "number", description: "1 to 8 records (default 4)." },
-        },
-        required: ["query"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "query_usgs_weather",
-      description:
-        "Climate & Geo Domain: Query live USGS Earthquake GeoJSON hazard feed and Open-Meteo real-time temperature/wind/precipitation.",
-      parameters: {
-        type: "object",
-        properties: {
-          latitude: { type: "number", description: "Target latitude (default 37.7749)." },
-          longitude: { type: "number", description: "Target longitude (default -122.4194)." },
-          minMagnitude: { type: "number", description: "Minimum seismic magnitude (default 3.0)." },
-        },
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
       name: "query_nvd_cves",
       description:
         "Finance & SecOps Domain: Query live NIST NVD CVE 2.0 vulnerabilities and U.S. Treasury Fiscal Data daily debt ledger.",
@@ -1717,22 +1652,6 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
         type: "object",
         properties: {
           query: { type: "string", description: "Software/package/CVE keyword (e.g. openssl, postgresql)." },
-          maxResults: { type: "number", description: "1 to 8 records (default 4)." },
-        },
-        required: ["query"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "query_federal_register",
-      description:
-        "Policy & Supply Chain Domain: Query live U.S. Federal Register notices/rules and OpenAlex scholarly works.",
-      parameters: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Policy, agency, or supply chain topic." },
           maxResults: { type: "number", description: "1 to 8 records (default 4)." },
         },
         required: ["query"],
@@ -2849,15 +2768,6 @@ export async function executeMasTool(
       return runWebGroundingResearch(String(args.query ?? ""));
     }
 
-    case "maps_grounding_research": {
-      const lat = typeof args.latitude === "number" ? args.latitude : undefined;
-      const lng = typeof args.longitude === "number" ? args.longitude : undefined;
-      return runMapsGroundingResearch(
-        String(args.query ?? ""),
-        lat !== undefined && lng !== undefined ? { latitude: lat, longitude: lng } : undefined,
-      );
-    }
-
     case "fetch_public_endpoint": {
       return executePublicHttpFetch(String(args.url ?? ""));
     }
@@ -2869,22 +2779,6 @@ export async function executeMasTool(
           ? [String(args.url)]
           : [];
       return runUrlContextAnalysis(urls, String(args.prompt ?? "Summarize verified facts."));
-    }
-
-    case "query_pubmed_trials": {
-      return queryPubmedAndTrialsLive(String(args.query ?? "semaglutide"), Number(args.maxResults ?? 4));
-    }
-
-    case "query_openfda_events": {
-      return queryOpenFdaEventsLive(String(args.query ?? "semaglutide"), Number(args.maxResults ?? 4));
-    }
-
-    case "query_usgs_weather": {
-      return queryUsgsAndWeatherLive({
-        latitude: typeof args.latitude === "number" ? args.latitude : undefined,
-        longitude: typeof args.longitude === "number" ? args.longitude : undefined,
-        minMagnitude: typeof args.minMagnitude === "number" ? args.minMagnitude : undefined,
-      });
     }
 
     case "query_nvd_cves": {
@@ -3066,13 +2960,6 @@ export async function executeMasTool(
       const { planSelfEngineeringMutation } = await import("./self-engineer");
       const res = planSelfEngineeringMutation(String(args.componentName ?? "core"), String(args.goal ?? "optimize performance"));
       return { ok: true, ...res };
-    }
-
-    case "query_federal_register": {
-      return queryFederalRegisterAndOpenAlexLive(
-        String(args.query ?? "semiconductor supply chain"),
-        Number(args.maxResults ?? 4),
-      );
     }
 
     case "synthesize_tool": {
