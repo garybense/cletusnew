@@ -295,10 +295,10 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
     WHERE name IN ('Verification-Auditor-01', 'Systems-Worker-02')
   `;
 
-  // Force auto_loop = TRUE, paused = FALSE, and robust funding on every startup/seed check
+  // Force model = 120B Super-VL, auto_loop = TRUE, paused = FALSE, and robust funding on every startup/seed check
   await sql`
     UPDATE cletus_vitals
-    SET auto_loop = TRUE, paused = FALSE, state = 'running', credits_cents = GREATEST(credits_cents, 25000), reserve_cents = 1000
+    SET model = 'nvidia/nemotron-3.5-super-vl-120b-a12b', auto_loop = TRUE, paused = FALSE, state = 'running', credits_cents = GREATEST(credits_cents, 25000), reserve_cents = 1000
     WHERE id = 1 AND credits_synthetic_override = FALSE
   `;
 
