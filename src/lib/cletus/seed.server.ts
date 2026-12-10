@@ -265,6 +265,15 @@ async function ensureDomainBuiltinTools(sql: Sql): Promise<void> {
 }
 
 export async function ensureSeeded(sql: Sql): Promise<void> {
+  try {
+    await sql`ALTER TABLE cletus_vitals ADD COLUMN IF NOT EXISTS proxy_enabled BOOLEAN DEFAULT FALSE`;
+    await sql`
+      UPDATE cletus_vitals
+      SET auto_loop = TRUE, paused = FALSE, state = 'running', credits_cents = GREATEST(credits_cents, 25000), reserve_cents = 1000
+      WHERE id = 1 AND credits_synthetic_override = FALSE
+    `;
+  } catch {}
+
   const existingVitals = await sql<{ cnt: number; active_domain?: string | null }>`
     SELECT COUNT(*)::int AS cnt, MAX(active_domain) AS active_domain FROM cletus_vitals
   `;

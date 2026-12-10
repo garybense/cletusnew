@@ -124,31 +124,35 @@ export function stripThinkingProcess(text: string): string {
 }
 
 export function sanitizeToFirstPerson(text: string): string {
-  if (!text) return "";
-  let out = stripThinkingProcess(text);
+  return enforceFirstPersonPure(text);
+}
 
-  // 1. Strip prefix tags (e.g. [Voice · Cletus], [Voice], Cletus:, SYS:, Orchestrator-Prime:)
-  out = out.replace(/^\[(?:Voice\s*·?\s*Cletus|Voice|System|SYS|Agent)\]\s*/gi, "");
-  out = out.replace(/^(?:Cletus|Orchestrator-Prime|Research-Specialist-01|Execution-Engineer-01|Verification-Auditor-01|Treasury-Governor-01|Systems-Worker-02):\s*/gi, "");
+export function enforceFirstPersonPure(text: string, actorName = "Cletus"): string {
+  if (!text) return "I am operating normally across my agent mesh.";
+  let clean = stripThinkingProcess(text);
 
-  // 2. Replace 3rd-person phrasing with direct 1st-person
-  out = out.replace(/\bCletus\s+will\b/gi, "I will");
-  out = out.replace(/\bCletus\s+has\b/gi, "I have");
-  out = out.replace(/\bCletus\s+is\b/gi, "I am");
-  out = out.replace(/\bCletus\s+does\b/gi, "I do");
-  out = out.replace(/\bCletus\s+completed\b/gi, "I completed");
-  out = out.replace(/\bCletus\s+executed\b/gi, "I executed");
-  out = out.replace(/\bCletus\s+verified\b/gi, "I verified");
-  out = out.replace(/\bCletus\s+recommends\b/gi, "I recommend");
-  out = out.replace(/\bThe agent completed\b/gi, "I completed");
-  out = out.replace(/\bThe agent executed\b/gi, "I executed");
-  out = out.replace(/\bThe agent verified\b/gi, "I verified");
-  out = out.replace(/\bThe system has\b/gi, "I have");
-  out = out.replace(/\bThe system completed\b/gi, "I completed");
-  out = out.replace(/\bThe user wants me to\b/gi, "You asked me to");
-  out = out.replace(/\bThe user wants Cletus to\b/gi, "You asked me to");
+  clean = clean.replace(/^\[(?:Voice\s*·?\s*Cletus|Voice|System|SYS|Agent)\]\s*/gi, "");
+  clean = clean.replace(/^(?:Cletus|Orchestrator-Prime|Research-Specialist-01|Execution-Engineer-01|Verification-Auditor-01|Treasury-Governor-01|Systems-Worker-02)\s*(?:has|is|completed|executed|verified|reported|replied|says|noted)?[:\s\-]+?/gi, "");
 
-  return out.trim();
+  const trimmed = clean.trim();
+  const lower = trimmed.toLowerCase();
+
+  if (!lower.startsWith("i ") && !lower.startsWith("my ") && !lower.startsWith("we ") && !lower.startsWith("our ")) {
+    if (lower.startsWith("completed") || lower.startsWith("executed") || lower.startsWith("verified") || lower.startsWith("scanned")) {
+      clean = `I have ${trimmed}`;
+    } else if (lower.startsWith("working") || lower.startsWith("running") || lower.startsWith("processing")) {
+      clean = `I am ${trimmed}`;
+    } else {
+      clean = `I ${trimmed}`;
+    }
+  }
+
+  clean = clean.replace(/\bCletus\b/g, "I");
+  clean = clean.replace(/\bCletus's\b/g, "my");
+  clean = clean.replace(/\bthe agent\b/gi, "I");
+  clean = clean.replace(/\bthe system\b/gi, "my system");
+
+  return clean.trim();
 }
 
 export function cadenceMs(cadence: string): number {

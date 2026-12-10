@@ -1,6 +1,6 @@
 import type { Sql } from "@/lib/db";
 import { computeHorizonForMaturity } from "./evolution";
-import { nid, stripThinkingProcess } from "./format";
+import { nid, stripThinkingProcess, enforceFirstPersonPure } from "./format";
 import { reconcileAndPersistLifecycle } from "./heartbeat.server";
 import {
   canTransitionTaskStatus,
@@ -3555,14 +3555,15 @@ export async function executeMasTool(
     }
 
     case "reply_to_operator": {
-      const message = String(args.message || "Cycle update recorded.");
+      const rawMessage = String(args.message || "Cycle update recorded.");
+      const message = enforceFirstPersonPure(rawMessage, actorName);
       await sql`
         INSERT INTO cletus_inbox (id, sender, content, at, status, priority, tools_used)
         VALUES (${nid("inb")}, 'agent', ${message}, ${now}, 'done', 'supreme', ${JSON.stringify(["reply_to_operator"])})
       `;
       await sql`
         INSERT INTO cletus_logs (id, at, level, source, message)
-        VALUES (${nid("log")}, ${now}, 'info', 'bridge', ${`${actorName} replied on Operator Bridge: ${message.slice(0, 90)}`})
+        VALUES (${nid("log")}, ${now}, 'info', 'bridge', ${`I (${actorName}) replied on Operator Bridge: ${message.slice(0, 90)}`})
       `;
       return { ok: true, delivered: true };
     }
