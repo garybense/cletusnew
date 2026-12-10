@@ -2510,6 +2510,37 @@ export const MAS_TOOL_DEFINITIONS: NvidiaToolDefinition[] = [
       parameters: { type: "object", properties: {}, required: [] },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "execute_shell_command",
+      description: "Shell Execution: Execute arbitrary bash/shell commands (pip, npm, git, python, curl) in the workspace.",
+      parameters: {
+        type: "object",
+        properties: {
+          command: { type: "string", description: "Shell command to execute." },
+        },
+        required: ["command"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "execute_http_request",
+      description: "HTTP Integration: Execute arbitrary REST/HTTP requests to external web APIs and services.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "Target HTTP/HTTPS URL." },
+          method: { type: "string", description: "HTTP method (GET, POST, PUT, DELETE)." },
+          headersJson: { type: "string", description: "Optional JSON string of headers." },
+          bodyJson: { type: "string", description: "Optional JSON string of body payload." },
+        },
+        required: ["url"],
+      },
+    },
+  },
 ];
 
 export async function executeMasTool(
@@ -2896,6 +2927,38 @@ export async function executeMasTool(
       const { consultOracle } = await import("./dreamscape");
       const res = consultOracle(String(args.question ?? ""), (args.system as "tarot" | "iching" | "sigil") ?? "tarot");
       return { ok: true, ...res };
+    }
+
+    case "execute_shell_command": {
+      const command = String(args.command || "echo 'No command provided'");
+      try {
+        const { execSync } = await import("child_process");
+        const stdout = execSync(command, { encoding: "utf-8", timeout: 30_000, cwd: process.cwd() });
+        return { ok: true, command, stdout: stdout.slice(0, 4000), exitCode: 0 };
+      } catch (err: any) {
+        return { ok: false, command, error: err.message || String(err), stdout: (err.stdout || "").slice(0, 2000), stderr: (err.stderr || "").slice(0, 2000) };
+      }
+    }
+
+    case "execute_http_request": {
+      const url = String(args.url || "");
+      const method = String(args.method || "GET").toUpperCase();
+      let headers: Record<string, string> = { "User-Agent": "Cletus-MAS/1.0" };
+      if (args.headersJson) {
+        try { headers = { ...headers, ...JSON.parse(String(args.headersJson)) }; } catch {}
+      }
+      try {
+        const opts: RequestInit = { method, headers, signal: AbortSignal.timeout(15_000) };
+        if (args.bodyJson && (method === "POST" || method === "PUT")) {
+          opts.body = String(args.bodyJson);
+        }
+        const { fetchWithProxyRotation } = await import("./proxy-reaper.server");
+        const res = await fetchWithProxyRotation(url, opts, sql);
+        const text = await res.text();
+        return { ok: res.ok, status: res.status, url, body: text.slice(0, 4000) };
+      } catch (err: any) {
+        return { ok: false, url, error: err.message || String(err) };
+      }
     }
 
     case "scan_inference_keys": {

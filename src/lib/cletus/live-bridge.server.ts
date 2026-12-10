@@ -198,6 +198,37 @@ const LIVE_VOICE_TOOLS: NvidiaToolDefinition[] = [
   {
     type: "function",
     function: {
+      name: "execute_shell_command",
+      description: "Shell Execution: Execute arbitrary bash/shell commands (pip, npm, git, python, curl) in the workspace.",
+      parameters: {
+        type: "object",
+        properties: {
+          command: { type: "string", description: "Shell command to execute." },
+        },
+        required: ["command"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "execute_http_request",
+      description: "HTTP Integration: Execute arbitrary REST/HTTP requests to external web APIs and services.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "Target HTTP/HTTPS URL." },
+          method: { type: "string", description: "HTTP method (GET, POST, PUT, DELETE)." },
+          headersJson: { type: "string", description: "Optional JSON string of headers." },
+          bodyJson: { type: "string", description: "Optional JSON string of body payload." },
+        },
+        required: ["url"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "ingest_callrail_credentials",
       description: "CallRail Skill: Ingest and parse workspace callrail.txt credential inventory for CallRail account and PII audit operations.",
       parameters: {
@@ -664,6 +695,30 @@ async function executeLiveToolCall(
       spokenScript: String(args.spokenScript ?? "Hello from Cletus live voice session."),
     });
     return { response: res as unknown as Record<string, unknown>, summary: res.summary, mutated: true };
+  }
+
+  if (name === "execute_shell_command") {
+    const command = String(args.command || "echo 'No command provided'");
+    try {
+      const { execSync } = await import("child_process");
+      const stdout = execSync(command, { encoding: "utf-8", timeout: 30_000, cwd: process.cwd() });
+      return { response: { ok: true, command, stdout: stdout.slice(0, 2000) }, summary: `executed ${command.slice(0, 40)}`, mutated: true };
+    } catch (err: any) {
+      return { response: { ok: false, command, error: err.message || String(err) }, summary: `shell error ${command.slice(0, 30)}`, mutated: true };
+    }
+  }
+
+  if (name === "execute_http_request") {
+    const url = String(args.url || "");
+    const method = String(args.method || "GET").toUpperCase();
+    try {
+      const { fetchWithProxyRotation } = await import("./proxy-reaper.server");
+      const res = await fetchWithProxyRotation(url, { method, signal: AbortSignal.timeout(15_000) }, sql);
+      const text = await res.text();
+      return { response: { ok: res.ok, status: res.status, body: text.slice(0, 2000) }, summary: `http ${method} ${url.slice(0, 40)}`, mutated: false };
+    } catch (err: any) {
+      return { response: { ok: false, url, error: err.message || String(err) }, summary: `http error ${url.slice(0, 30)}`, mutated: false };
+    }
   }
 
   if (name === "manage_ngrok_tunnels") {
