@@ -127,7 +127,8 @@ export function stripThinkingProcess(text: string): string {
     /looking at my (?:available )?tools/i.test(clean) ||
     /system prompt/i.test(clean) ||
     /no apologies/i.test(clean) ||
-    /no "i'm sorry"/i.test(clean)
+    /no "i'm sorry"/i.test(clean) ||
+    /schema/i.test(clean)
   ) {
     const paragraphs = clean.split(/\n\s*\n/);
     const validResponseParas = paragraphs.filter((p) => {
@@ -145,7 +146,11 @@ export function stripThinkingProcess(text: string): string {
         pLower.includes("system prompt") ||
         pLower.includes("looking at my available tools") ||
         pLower.includes("no apologies") ||
-        pLower.includes("no \"i'm sorry\"")
+        pLower.includes("no \"i'm sorry\"") ||
+        pLower.includes("function calling schema") ||
+        pLower.includes("tool schema") ||
+        pLower.includes("function definitions") ||
+        pLower.includes("my tool list")
       ) {
         return false;
       }
@@ -162,12 +167,29 @@ export function stripThinkingProcess(text: string): string {
           (lowerL.startsWith("i ") || lowerL.startsWith("my ")) &&
           !lowerL.includes("the user") &&
           !lowerL.includes("system prompt") &&
-          !lowerL.includes("no apologies")
+          !lowerL.includes("no apologies") &&
+          !lowerL.includes("schema")
         );
       });
       clean = lastI.length > 0 ? lastI.join("\n") : "";
     }
   }
+
+  // 6. Strip lingering schema meta-text lines
+  clean = clean
+    .split("\n")
+    .filter((l) => {
+      const lower = l.toLowerCase();
+      return (
+        !lower.includes("function calling schema") &&
+        !lower.includes("tool schema") &&
+        !lower.includes("function definitions") &&
+        !lower.includes("defined in my schema") &&
+        !lower.includes("in my tool schema") &&
+        !lower.includes("my tool list")
+      );
+    })
+    .join("\n");
 
   if (!clean || clean.length < 5) {
     return "I am searching my Entelechy memory and live web tools to execute your directive.";
