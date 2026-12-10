@@ -209,6 +209,46 @@ async function ensureDomainBuiltinTools(sql: Sql): Promise<void> {
   domainToolsSynced = true;
 }
 
+async function ensureDomainMemoriesSeeded(sql: Sql): Promise<void> {
+  const now = Date.now();
+  const memories = [
+    {
+      id: "mem_doc_secrets_dorks",
+      domainId: "mas_rnd",
+      sourceType: "url_context",
+      title: "Dorks for Leaked Secrets & OpenAI for Cletus",
+      sourceUrl: "https://chs.us/guides/secrets/",
+      summary: "Operational Guide: Dorks for Leaked Secrets & OpenAI for Cletus (Secrets Leakage Guide by Carl Sampson). Key Dorks & Signatures: OpenAI Keys (sk-proj-), Anthropic Keys (sk-ant-), Groq Keys (gsk_), .env files, .npmrc, JS bundles, paste sites. Scanners: TruffleHog, Gitleaks, detect-secrets, Semgrep. Incident Response: 15m Contain, 60m Investigate, 4h Eradicate.",
+      rawExcerpt: "Dorks for Leaked Secrets & OpenAI for Cletus\nFull Playbook for detecting and rotating exposed API keys.\nGoogle & GitHub Dorks:\n- 'sk-proj-' inurl:secrets\n- 'sk-ant-' filename:.env\n- 'gsk_' site:pastebin.com\n- 'DATABASE_URL' filename:app-env.json\n- 'TELNYX_API_KEY' filename:.env\nScan target repositories using APIKeyScanr + regex dork matching + live endpoint validation.",
+      tags: ["dorks", "leaked_secrets", "openai_for_cletus", "secrets_guide", "key_scanner"],
+    },
+    {
+      id: "mem_model_entelechy_primary_memory",
+      domainId: "mas_rnd",
+      sourceType: "cycle",
+      title: "Entelechy Primary Memory & Cognitive Foundation",
+      sourceUrl: null,
+      summary: "Entelechy is the primary memory storage and cognitive foundation of Cletus MAS, connected directly to Entelechy MCP (https://entelechy-production-8045.up.railway.app/mcp) and Metacog MCP (https://metacognition.geraldelmerkern.workers.dev/mcp). Entelechy guides strategic vision, long-term memory distillation, and cognitive primitives across all multi-agent operations.",
+      rawExcerpt: "Entelechy is the primary memory storage and cognitive foundation of Cletus MAS.",
+      tags: ["mental_model", "architecture", "sovereign"],
+    },
+  ];
+
+  for (const m of memories) {
+    await sql`
+      INSERT INTO cletus_domain_memories (
+        id, domain_id, source_type, title, source_url, summary,
+        raw_excerpt, tags_json, created_at
+      ) VALUES (
+        ${m.id}, ${m.domainId}, ${m.sourceType}, ${m.title}, ${m.sourceUrl}, ${m.summary},
+        ${m.rawExcerpt}, ${JSON.stringify(m.tags)}, ${now}
+      )
+      ON CONFLICT (id) DO UPDATE
+      SET summary = EXCLUDED.summary, raw_excerpt = EXCLUDED.raw_excerpt, created_at = EXCLUDED.created_at
+    `;
+  }
+}
+
 export async function ensureSeeded(sql: Sql): Promise<void> {
   try {
     await sql`ALTER TABLE cletus_vitals ADD COLUMN IF NOT EXISTS proxy_enabled BOOLEAN DEFAULT FALSE`;
@@ -270,6 +310,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
     await ensureDomainBuiltinTools(sql);
     await ensureEvolutionSeeded(sql);
     await ensureTaskEventsSeeded(sql);
+    await ensureDomainMemoriesSeeded(sql);
     return;
   }
 

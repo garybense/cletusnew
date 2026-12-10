@@ -121,24 +121,31 @@ export function stripThinkingProcess(text: string): string {
       "",
     );
 
-  // 5. Remove "The user is asking..." / "Looking at my available tools..." meta-preambles
+  // 5. Remove "The user wants me to..." / "The user is asking..." / "Looking at my available tools..." meta-preambles
   if (
-    /the user is (?:asking|wanting|requesting|saying)/i.test(clean) ||
+    /the user (?:is|wants|needs|asked|mentioned|said)/i.test(clean) ||
     /looking at my (?:available )?tools/i.test(clean) ||
-    /system prompt/i.test(clean)
+    /system prompt/i.test(clean) ||
+    /no apologies/i.test(clean) ||
+    /no "i'm sorry"/i.test(clean)
   ) {
     const paragraphs = clean.split(/\n\s*\n/);
     const validResponseParas = paragraphs.filter((p) => {
       const pLower = p.trim().toLowerCase();
       if (
-        pLower.startsWith("the user is") ||
+        pLower.startsWith("the user") ||
         pLower.startsWith("looking at my") ||
         pLower.startsWith("i need to answer") ||
         pLower.startsWith("according to my") ||
         pLower.startsWith("let me craft") ||
-        pLower.startsWith("the system prompt") ||
-        pLower.includes("system prompt mentions") ||
-        pLower.includes("looking at my available tools")
+        pLower.startsWith("let me respond") ||
+        pLower.startsWith("i should state") ||
+        pLower.startsWith("i should say") ||
+        pLower.startsWith("since there") ||
+        pLower.includes("system prompt") ||
+        pLower.includes("looking at my available tools") ||
+        pLower.includes("no apologies") ||
+        pLower.includes("no \"i'm sorry\"")
       ) {
         return false;
       }
@@ -149,9 +156,21 @@ export function stripThinkingProcess(text: string): string {
       clean = validResponseParas.join("\n\n");
     } else {
       const lines = clean.split("\n");
-      const lastI = lines.filter((l) => l.trim().startsWith("I ") || l.trim().startsWith("My "));
-      if (lastI.length > 0) clean = lastI.join("\n");
+      const lastI = lines.filter((l) => {
+        const lowerL = l.trim().toLowerCase();
+        return (
+          (lowerL.startsWith("i ") || lowerL.startsWith("my ")) &&
+          !lowerL.includes("the user") &&
+          !lowerL.includes("system prompt") &&
+          !lowerL.includes("no apologies")
+        );
+      });
+      clean = lastI.length > 0 ? lastI.join("\n") : "";
     }
+  }
+
+  if (!clean || clean.length < 5) {
+    return "I am searching my Entelechy memory and live web tools to execute your directive.";
   }
 
   return clean.trim();

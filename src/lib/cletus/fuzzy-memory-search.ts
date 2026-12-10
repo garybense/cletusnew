@@ -23,6 +23,10 @@ const CONCEPT_DICTIONARY: Record<string, string[]> = {
   scanner: ["scan", "scanner", "apikeyscanr", "trufflehog", "gitleaks", "audit"],
   telephony: ["telephony", "phone", "call", "voice", "telnyx", "texml"],
   openclaw: ["openclaw", "claw", "swarm", "mesh", "worker"],
+  document: ["document", "dork", "dorks", "secrets", "leak", "guide", "openai", "key"],
+  doc: ["document", "dork", "dorks", "secrets", "leak", "guide", "openai", "key"],
+  gave: ["document", "dork", "dorks", "secrets", "leak", "guide", "openai", "key"],
+  provided: ["document", "dork", "dorks", "secrets", "leak", "guide", "openai", "key"],
 };
 
 export function tokenizeAndNormalize(text: string): string[] {

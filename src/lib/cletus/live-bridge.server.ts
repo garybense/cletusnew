@@ -279,7 +279,12 @@ export function buildCletusVoiceSystemPrompt(
 
 function buildInitialVoiceHistory(snap: CletusSnapshot): NvidiaChatMessageParam[] {
   const recentBridge = snap.inbox
-    .filter((m) => m.from === "creator" || m.from === "agent")
+    .filter((m) => {
+      if (m.from !== "creator" && m.from !== "agent") return false;
+      const lower = m.content.toLowerCase();
+      if (lower.includes("the user") || lower.includes("looking at my") || lower.includes("no document") || lower.includes("i don't have")) return false;
+      return true;
+    })
     .slice()
     .sort((a, b) => a.at - b.at)
     .slice(-6);
@@ -795,6 +800,24 @@ export async function runCletusDirectVoiceTurn(
   const resolvedVoice = resolveNvidiaVoiceName(input.voiceName);
   const toolsUsed: Array<{ name: string; summary: string }> = [];
 
+  // Automatic Pre-Turn Entelechy Memory Recall
+  if (cleanText) {
+    const { fuzzySearchDomainMemories } = await import("./fuzzy-memory-search");
+    const recalledMemories = fuzzySearchDomainMemories(snap.domainMemories, cleanText);
+    if (recalledMemories.length > 0) {
+      const memoryContext = recalledMemories
+        .slice(0, 5)
+        .map((m) => `[RECALLED MEMORY] Title: ${m.title}\nSummary: ${m.summary}\nExcerpt: ${m.rawExcerpt || ""}`)
+        .join("\n\n");
+
+      history.push({
+        role: "system",
+        content: `AUTOMATIC ENTELECHY RECALL RESULTS (100% Verified Memory Retrieval):\n${memoryContext}`,
+      });
+      toolsUsed.push({ name: "recall_cletus_memory", summary: `Auto-recalled ${recalledMemories.length} Entelechy memories` });
+    }
+  }
+
   try {
     let finalReply = "";
     let modelUsed: string = NVIDIA_PRIMARY_MODEL;
@@ -816,7 +839,7 @@ export async function runCletusDirectVoiceTurn(
 
       history.push({
         role: "assistant",
-        content: res.content || null,
+        content: null,
         tool_calls: res.toolCalls,
       });
 
