@@ -1,5 +1,5 @@
 import { getSql, type Sql } from "@/lib/db";
-import { nid } from "./format";
+import { nid, sanitizeToFirstPerson, stripThinkingProcess } from "./format";
 import {
   buildMissionContextSummary,
   formatNvidiaError,
@@ -835,6 +835,8 @@ export async function runCletusDirectVoiceTurn(
         finalReply = `Action telemetry: Executed tools [${toolSummaries || "none"}]. Database vitals: ${snap.vitals.turns} turns, ${(snap.vitals.creditsCents / 100).toFixed(2)} cr (${snap.vitals.tier} tier), $${(snap.vitals.usdcCents / 100).toFixed(2)} USDC. Active open tasks: ${openTaskTitles || "none"}.`;
       }
     }
+
+    finalReply = sanitizeToFirstPerson(stripThinkingProcess(finalReply));
 
     await persistCletusVoiceExchange(sql, {
       userText: cleanText,

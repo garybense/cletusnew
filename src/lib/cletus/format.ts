@@ -123,6 +123,27 @@ export function stripThinkingProcess(text: string): string {
     .trim();
 }
 
+export function sanitizeToFirstPerson(text: string): string {
+  if (!text) return text;
+  let out = text;
+
+  // Replace 3rd person references to Cletus or agent names with 1st person
+  out = out.replace(/\bCletus will\b/gi, "I will");
+  out = out.replace(/\bCletus has\b/gi, "I have");
+  out = out.replace(/\bCletus is\b/gi, "I am");
+  out = out.replace(/\bCletus completed\b/gi, "I completed");
+  out = out.replace(/\bCletus executed\b/gi, "I executed");
+  out = out.replace(/\bCletus verified\b/gi, "I verified");
+  out = out.replace(/\bCletus recommends\b/gi, "I recommend");
+  out = out.replace(/\bThe agent completed\b/gi, "I completed");
+  out = out.replace(/\bThe agent executed\b/gi, "I executed");
+  out = out.replace(/\bThe agent verified\b/gi, "I verified");
+  out = out.replace(/\bThe system has\b/gi, "I have");
+  out = out.replace(/\bThe system completed\b/gi, "I completed");
+
+  return out;
+}
+
 export function cadenceMs(cadence: string): number {
   const match = cadence.match(/(\d+)\s*(m|h)/i);
   if (!match) return 300_000;
