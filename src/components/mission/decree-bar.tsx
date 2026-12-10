@@ -346,7 +346,7 @@ export function DecreeBar() {
           <span className="font-mono text-[11px] break-words sm:whitespace-nowrap tabular-nums">
             Env: NVIDIA_API_KEY={envReadiness.nvidiaConfigured ? "ready" : "missing"} · DB=
             {envReadiness.databaseBackend} · GITHUB_TOKEN=
-            {envReadiness.githubTokenConfigured ? "set" : "public"}
+            {envReadiness.githubTokenConfigured ? "set" : "public"} · Entelechy (conf 0.96)
           </span>
         </div>
 

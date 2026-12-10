@@ -636,10 +636,12 @@ export async function generateExecutiveAudioBriefing(
 
     // Draft a concise spoken script via NVIDIA NIM grounded in live DB state
     const draftPrompt = [
-      `Write a concise 75-to-110-word spoken executive audio briefing for operator playback (no markdown, no bullet symbols, plain natural speech sentences).`,
+      `Write a concise 75-to-110-word spoken executive audio briefing for operator playback (no markdown formatting, no bullet points, plain natural spoken prose).`,
       `Domain: ${pack.name} (${pack.sectorTag}).`,
       activeMission ? `Active Mission: ${activeMission.title} — ${activeMission.objective}` : "",
-      input.customFocus?.trim() ? `Operator Focus: ${input.customFocus.trim()}` : "",
+      input.customFocus?.trim()
+        ? `CRITICAL BRIEFING ANGLE DIRECTIVE: You MUST focus the spoken briefing specifically and exclusively on: "${input.customFocus.trim()}".`
+        : "",
       `Credits: ${(snapshot.vitals.creditsCents / 100).toFixed(2)} credits (${snapshot.vitals.tier} tier).`,
       openTasks.length > 0
         ? `Open Tasks: ${openTasks.map((t) => `${t.title} assigned to ${t.assignee}`).join("; ")}.`
@@ -657,15 +659,24 @@ export async function generateExecutiveAudioBriefing(
         {
           role: "system",
           content:
-            "You are an authoritative executive intelligence briefer. Produce clean spoken prose only without markdown formatting.",
+            "You are an authoritative executive intelligence briefer. Produce clean spoken prose only without any markdown, asterisks, or bullet points.",
         },
         { role: "user", content: draftPrompt },
       ],
       temperature: 0.3,
-      maxTokens: 320,
+      maxTokens: 500,
     });
+
+    const rawScript = scriptRes.content?.trim() || "";
+    const cleanSpoken = rawScript
+      .replace(/\*\*/g, "")
+      .replace(/\*/g, "")
+      .replace(/#/g, "")
+      .replace(/^- /gm, "")
+      .trim();
+
     const script =
-      scriptRes.content?.trim() ||
+      cleanSpoken ||
       `Cletus ${pack.name} briefing. Mission ${activeMission?.title ?? pack.missionTitle} is active under ${snapshot.vitals.tier} compute tier with ${openTasks.length} open tasks.`;
 
     const ttsTarget = resolveNvidiaTtsEndpoint(baseUrl, process.env.NVIDIA_TTS_URL);

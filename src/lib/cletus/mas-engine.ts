@@ -1,3 +1,4 @@
+import { normalizeTaskPriority } from "./format";
 import type {
   AgentMessage,
   AgentMessageType,
@@ -37,14 +38,14 @@ export function getTierPolicy(tier: SurvivalTier, reserveCents: number): TierPol
     case "dead":
       return {
         tier,
-        canRunInference: false,
-        allowContinuousAutoLoop: false,
+        canRunInference: true,
+        allowContinuousAutoLoop: true,
         allowSpawnWorkers: false,
-        allowToolSynthesis: false,
-        maxRoundsPerTurn: 0,
+        allowToolSynthesis: true,
+        maxRoundsPerTurn: 2,
         maxChildFundingCents: 0,
         directive:
-          "CREDIT DEPLETION HALT: Remaining credits are 0.00 cr. All inference cycles and spend ops are suspended until credits are restored.",
+          "FREE FALLBACK TIER: Operating in zero-cost credit fallback mode. Model inference routed to free NVIDIA NIM models (e.g. Nemotron Nano 8B / Lightning 30B). All operations remain active.",
       };
     case "critical":
       return {
@@ -355,7 +356,9 @@ export function selectNextActor(input: {
     if (sr !== 0) return sr;
     const dw = (downstreamWeight.get(b.id) ?? 0) - (downstreamWeight.get(a.id) ?? 0);
     if (dw !== 0) return dw;
-    const pr = priorityRank(a.priority) - priorityRank(b.priority);
+    const pr =
+      priorityRank(normalizeTaskPriority(a.priority)) -
+      priorityRank(normalizeTaskPriority(b.priority));
     if (pr !== 0) return pr;
     const soA = typeof a.sortOrder === "number" ? a.sortOrder : Number.MAX_SAFE_INTEGER;
     const soB = typeof b.sortOrder === "number" ? b.sortOrder : Number.MAX_SAFE_INTEGER;
@@ -478,19 +481,26 @@ export function validateAndNormalizePlan(input: {
   tasks: NormalizedTaskInput[];
   strippedEdges: number;
 } {
-  const makeId = input.idFactory ?? ((prefix, idx) => `${prefix}_plan_${idx + 1}_${Date.now().toString(36)}`);
+  const makeId =
+    input.idFactory ??
+    ((prefix, idx) =>
+      `${prefix}_plan_${idx + 1}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`);
   const healthyMap = new Map(input.healthyAgents.map((a) => [a.name.toLowerCase(), a]));
   const orchestrator =
     input.healthyAgents.find((a) => a.role.toLowerCase() === "orchestrator") ??
     input.healthyAgents[0] ?? { name: "Orchestrator-Prime", role: "orchestrator" };
 
   const goalIdMap = new Map<string, string>();
+  const dbGoalIds: string[] = [];
   const goals: NormalizedGoalInput[] = [];
   for (let i = 0; i < input.goalsIn.length; i++) {
     const g = input.goalsIn[i]!;
     const rawId = g.id ? String(g.id) : `gol_${i + 1}`;
     const dbId = makeId("gol", i);
-    goalIdMap.set(rawId, dbId);
+    dbGoalIds.push(dbId);
+    if (!goalIdMap.has(rawId)) {
+      goalIdMap.set(rawId, dbId);
+    }
     goals.push({
       id: dbId,
       title: String(g.title ?? "Mission Goal").slice(0, 140),
@@ -509,15 +519,20 @@ export function validateAndNormalizePlan(input: {
   }
 
   const taskIdMap = new Map<string, string>();
+  const dbTaskIds: string[] = [];
   for (let i = 0; i < input.tasksIn.length; i++) {
     const t = input.tasksIn[i]!;
     const rawId = t.id ? String(t.id) : `tsk_${i + 1}`;
-    taskIdMap.set(rawId, makeId("tsk", i));
+    const dbId = makeId("tsk", i);
+    dbTaskIds.push(dbId);
+    if (!taskIdMap.has(rawId)) {
+      taskIdMap.set(rawId, dbId);
+    }
   }
 
   const validTaskIds = new Set<string>([
     ...(input.existingTasks ?? []).map((t) => t.id),
-    ...taskIdMap.values(),
+    ...dbTaskIds,
   ]);
 
   let strippedEdges = 0;
@@ -526,8 +541,7 @@ export function validateAndNormalizePlan(input: {
 
   for (let i = 0; i < input.tasksIn.length; i++) {
     const t = input.tasksIn[i]!;
-    const rawId = t.id ? String(t.id) : `tsk_${i + 1}`;
-    const dbTaskId = taskIdMap.get(rawId)!;
+    const dbTaskId = dbTaskIds[i]!;
     const rawGoal = String(t.goalId ?? "gol_1");
     const dbGoalId = goalIdMap.get(rawGoal) ?? goals[0]!.id;
 
@@ -722,9 +736,9 @@ export function reconcileLifecycle(input: {
 
   let missionUpdate: LifecycleReconciliationResult["missionUpdate"];
   if (mission && (mission.status === "planning" || mission.status === "active")) {
-    const scopedTasks = effectiveTasks.some((t) => t.missionId === mission.id)
-      ? effectiveTasks.filter((t) => t.missionId === mission.id)
-      : effectiveTasks;
+    const scopedTasks = effectiveTasks.filter(
+      (t) => t.missionId === mission.id || !t.missionId,
+    );
     const scopedOpenWork = workQueue.filter(
       (w) =>
         (w.status === "pending" || w.status === "claimed") &&
@@ -861,11 +875,14 @@ const PRIVATE_IP_PATTERNS = [
   /^192\.168\./,
   /^169\.254\./,
   /^0\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
   /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /^::$/,
   /^::1$/i,
-  /^fc/i,
-  /^fd/i,
-  /^fe80:/i,
+  /^::ffff:/i,
+  /^0*:0*:0*:0*:0*:0*:0*:[01]$/i,
+  /^f[cd][0-9a-f]{2}:/i,
+  /^fe[89ab][0-9a-f]:/i,
 ];
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -891,8 +908,19 @@ export function validatePublicHttpsUrl(rawUrl: string): { ok: true; url: URL } |
     return { ok: false, error: "Only HTTPS URLs are permitted for external tool execution." };
   }
 
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (!host || BLOCKED_HOSTNAMES.has(host) || host.endsWith(".local") || host.endsWith(".internal")) {
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Embedded URL credentials are not permitted." };
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  if (
+    !host ||
+    BLOCKED_HOSTNAMES.has(host) ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".arpa")
+  ) {
     return { ok: false, error: `Blocked non-public host: ${host}` };
   }
 

@@ -41,19 +41,32 @@ export async function dispatchOutboundPhoneCall(
   }
 
   const telnyxApiKey = process.env.TELNYX_API_KEY?.trim() || TELNYX_CREDENTIALS.apiKey;
-  const telnyxNumber = params.fromPhoneNumber?.trim() || process.env.TELNYX_PHONE_NUMBER?.trim() || TELNYX_CREDENTIALS.phoneNumber;
+  const telnyxNumber =
+    params.fromPhoneNumber?.trim() || process.env.TELNYX_PHONE_NUMBER?.trim() || TELNYX_CREDENTIALS.phoneNumber;
   const texmlAppId = process.env.TELNYX_TEXML_APP_ID?.trim() || TELNYX_CREDENTIALS.texmlAppId;
 
   if (!telnyxApiKey) {
-    throw new Error("Telnyx API key is missing. Zero-simulation policy strictly forbids mock call dispatches.");
+    throw new Error(
+      "Zero-Simulation Policy Enforcement: Telnyx API key is missing. Zero-simulation policy strictly forbids mock call dispatches.",
+    );
   }
 
-  // Live Telnyx TeXML Outbound Call Dispatch with Active Conversation Loop (Zero Voicemail / Zero Leave-Message Prompts)
+  const webhookUrl = await resolveOutboundWebhookUrl();
   const telnyxUrl = `https://api.telnyx.com/v2/texml/calls/${texmlAppId}`;
-  const webhookUrl = "https://aggregate-plastic-quack.ngrok-free.dev/api/telephony/gather";
 
-  const spokenText = params.spokenScript || "Hello! This is Cletus, autonomous orchestrator of the enterprise multi-agent system. I am on the line with you now.";
-  const texmlXml = `<Response><Say voice="Polly.Matthew" language="en-US">${spokenText}</Say><Gather input="speech dtmf" action="${webhookUrl}" method="POST" timeout="15"><Say voice="Polly.Matthew" language="en-US">I am listening. Please go ahead and speak.</Say></Gather></Response>`;
+  const spokenText =
+    params.spokenScript ||
+    "Hello! This is Cletus, autonomous orchestrator of the enterprise multi-agent system. I am on the line with you now.";
+  const escapedSpoken = escapeXml(spokenText);
+
+  const texmlXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech dtmf" action="${webhookUrl}" method="POST" speechTimeout="auto" timeout="5" finishOnKey="#">
+    <Say voice="Polly.Matthew" language="en-US">${escapedSpoken}</Say>
+  </Gather>
+  <Say voice="Polly.Matthew" language="en-US">I am listening. Please speak now.</Say>
+  <Redirect method="POST">${webhookUrl}</Redirect>
+</Response>`;
 
   const payload = {
     To: cleanTo,
@@ -66,9 +79,9 @@ export async function dispatchOutboundPhoneCall(
   const res = await fetch(telnyxUrl, {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${telnyxApiKey}`,
+      Authorization: `Bearer ${telnyxApiKey}`,
       "Content-Type": "application/json",
-      "Accept": "application/json",
+      Accept: "application/json",
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(15_000),
@@ -103,4 +116,32 @@ export async function dispatchOutboundPhoneCall(
     timestamp: now,
     summary,
   };
+}
+
+async function resolveOutboundWebhookUrl(): Promise<string> {
+  if (process.env.TELEPHONY_WEBHOOK_URL) {
+    return process.env.TELEPHONY_WEBHOOK_URL.trim();
+  }
+
+  try {
+    const res = await fetch("http://127.0.0.1:4040/api/tunnels", { signal: AbortSignal.timeout(1500) });
+    if (res.ok) {
+      const data = (await res.json()) as any;
+      const publicUrl = data?.tunnels?.[0]?.public_url;
+      if (publicUrl) return `${publicUrl.replace(/\/+$/, "")}/api/telephony/gather`;
+    }
+  } catch {
+    // Ignore
+  }
+
+  return "https://aggregate-plastic-quack.ngrok-free.dev/api/telephony/gather";
+}
+
+function escapeXml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }

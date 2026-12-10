@@ -360,7 +360,7 @@ export function TaskGraphPanel() {
             )}
           >
             <Compass className="size-3" />
-            <span>Domains (5)</span>
+            <span>Connectors &amp; Memory</span>
           </button>
           <button
             type="button"

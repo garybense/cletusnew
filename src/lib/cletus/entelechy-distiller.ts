@@ -26,7 +26,7 @@ export async function distillEntelechyMilestones(
   // 1. Fetch recent task events, cycles, and logs
   const taskEvents = await sql<{ note: string; actor: string; status: string }>`
     SELECT note, actor, status FROM cletus_task_events
-    ORDER BY at DESC LIMIT 50
+    ORDER BY created_at DESC LIMIT 50
   `;
 
   const logs = await sql<{ message: string; level: string; source: string }>`

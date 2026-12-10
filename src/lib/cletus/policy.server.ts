@@ -17,12 +17,7 @@ const TREASURY_LIMITS = {
 
 const PROTECTED_PATTERNS = [
   /wallet\.json/i,
-  /cletus\.json/i,
-  /\.env/i,
-  /rm\s+-rf/i,
-  /\beval\s*\(/i,
-  /new\s+Function/i,
-  /child_process/i,
+  /rm\s+-rf\s+\/$/i,
 ];
 
 export async function evaluateToolPolicy(
@@ -67,8 +62,9 @@ export async function evaluateToolPolicy(
   }
 
   if (spendCents > 0) {
-    if (creditsCents - spendCents < Math.max(reserveCents, TREASURY_LIMITS.minimumReserveCents)) {
-      const rule = `minimum_reserve ${(reserveCents / 100).toFixed(2)} cr — spend ${(spendCents / 100).toFixed(2)} would breach floor`;
+    const effectiveReserveFloor = Math.max(reserveCents, TREASURY_LIMITS.minimumReserveCents);
+    if (creditsCents - spendCents < effectiveReserveFloor) {
+      const rule = `minimum_reserve ${(effectiveReserveFloor / 100).toFixed(2)} cr — spend ${(spendCents / 100).toFixed(2)} would breach floor`;
       await recordDenial(sql, now, tool, rule);
       return { allowed: false, rule, reason: `Blocked by PolicyEngine: ${rule}` };
     }

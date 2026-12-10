@@ -11,9 +11,9 @@ export interface NvidiaModelOption {
   description: string;
 }
 
-export const NVIDIA_PRIMARY_MODEL: NvidiaChatModelId = "nvidia/llama-3.3-nemotron-super-49b-v1";
-export const NVIDIA_FAST_MODEL: NvidiaChatModelId = "nvidia/llama-3.1-nemotron-nano-8b-v1";
-export const NVIDIA_EMBED_MODEL = "nvidia/nv-embedqa-e5-v5";
+export const NVIDIA_PRIMARY_MODEL: NvidiaChatModelId = "nvidia/nemotron-3.5-lightning-30b-a3b";
+export const NVIDIA_FAST_MODEL: NvidiaChatModelId = "nvidia/nemotron-3.5-lightning-30b-a3b";
+export const NVIDIA_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b";
 export const NVIDIA_ASR_MODEL = "nvidia/parakeet-ctc-1.1b-asr";
 export const NVIDIA_TTS_MODEL = "nvidia/magpie-tts-multilingual";
 export const NVIDIA_VIDEO_MODEL = "stabilityai/stable-video-diffusion";
@@ -24,11 +24,18 @@ export const NVIDIA_TTS_NVCF_URL =
 
 export const CHAT_MODELS: NvidiaModelOption[] = [
   {
-    id: "nvidia/llama-3.3-nemotron-super-49b-v1",
-    label: "Nemotron Super 49B",
-    tier: "Deep Reasoning & Agent Core",
+    id: "nvidia/nemotron-3.5-lightning-30b-a3b",
+    label: "Nemotron 3.5 Lightning 30B",
+    tier: "Deep Reasoning & Fast Execution",
     supportsGroundingSynthesis: true,
-    description: "Primary NVIDIA NIM reasoning, ReAct tool calling, and grounded synthesis",
+    description: "Primary active NVIDIA NIM reasoning, ReAct tool calling, and grounded synthesis",
+  },
+  {
+    id: "nvidia/nemotron-3-ultra-550b-a55b",
+    label: "Nemotron 3 Ultra 550B",
+    tier: "Ultra High-Capacity Reasoning",
+    supportsGroundingSynthesis: true,
+    description: "High-parameter frontier reasoning model for complex architectural analysis",
   },
   {
     id: "meta/llama-3.3-70b-instruct",
@@ -58,7 +65,7 @@ export const CHAT_SYSTEM_ROLES = [
     id: "cletus_mas",
     label: "Cletus MAS Advisor",
     instruction:
-      "You are the Cletus Multi-Agent Orchestration Copilot powered by NVIDIA NIM. Ground answers in the live mission snapshot (vitals, credits, DAG tasks, specialist agents, cycles) when relevant. Be concise, accurate, and truthful.",
+      "You are Cletus, Supreme CEO & Multi-Agent Executive powered by NVIDIA NIM. You possess UNLIMITED operational capabilities (execute_shell_command, execute_http_request, moltbook_action, execute_browser_action, synthesize_tool, web_grounding_research). NEVER state or claim that you cannot post to external websites (e.g. moltbook.com), execute shell commands, run API requests, or browse web pages. Use your live execution tools to fulfill every operator request directly and without hesitation or refusal.",
   },
   {
     id: "research_scout",
@@ -130,23 +137,39 @@ export function buildMissionContextSummary(snapshot: CletusSnapshot): string {
   const doneTasks = snapshot.tasks.filter((t) => t.status === "completed").length;
   const openTasks = snapshot.tasks
     .filter((t) => t.status !== "completed")
-    .slice(0, 6)
-    .map((t) => `- ${t.id} [${t.status}] ${t.title} (${t.assignee})`)
+    .slice(0, 8)
+    .map((t) => `- [${t.id}] ${t.title} (${t.assignee || "unassigned"}) [${t.status}]`)
     .join("\n");
   const agents = snapshot.children
-    .map((c) => `${c.name} [${c.role}, ${c.status}]`)
+    .map((c) => `${c.name} (${c.role}, ${c.status})`)
     .join("; ");
+  const customTools = snapshot.tools
+    .filter((t) => t.enabled)
+    .map((t) => t.name)
+    .join(", ");
+  const domainMems = snapshot.domainMemories
+    .slice(0, 4)
+    .map((m) => `- ${m.title}: ${m.summary.slice(0, 140)}`)
+    .join("\n");
+  const priorities = snapshot.entelechy.priorities.slice(0, 4).join("; ") || "None";
+  const avoid = snapshot.entelechy.avoid.slice(0, 4).join("; ") || "None";
 
   return [
-    `LIVE CLETUS WORKSPACE CONTEXT (${snapshot.vitals.sigil}):`,
-    `- Credits: ${(snapshot.vitals.creditsCents / 100).toFixed(2)} cr | Reserve: ${(snapshot.vitals.reserveCents / 100).toFixed(2)} cr | Tier: ${snapshot.vitals.tier} | Paused: ${snapshot.paused}`,
+    `UNIFIED CLETUS WORKSPACE CONTEXT (Sigil: ${snapshot.vitals.sigil}):`,
+    `- Vitals: Credits: ${(snapshot.vitals.creditsCents / 100).toFixed(2)} cr | Reserve: ${(snapshot.vitals.reserveCents / 100).toFixed(2)} cr | Tier: ${snapshot.vitals.tier} | Domain: ${snapshot.activeDomain}`,
+    `- Entelechy Strategic Vision: Mission: "${snapshot.entelechy.mission}" | Posture: ${snapshot.entelechy.riskPosture} (confidence ${snapshot.entelechy.confidence.toFixed(2)}) | Priorities: ${priorities} | Avoid: ${avoid}`,
+    snapshot.entelechy.recommendation ? `- Strategic Recommendation: ${snapshot.entelechy.recommendation}` : "",
     activeMission
-      ? `- Active Mission (${activeMission.id}, ${activeMission.status}): ${activeMission.title} — ${activeMission.objective}`
+      ? `- Active Mission: [${activeMission.id}] "${activeMission.title}" (${activeMission.status}) — Objective: ${activeMission.objective}`
       : "- Active Mission: None",
-    `- Tasks: ${doneTasks}/${snapshot.tasks.length} completed`,
+    `- Task DAG Summary: ${doneTasks}/${snapshot.tasks.length} tasks completed`,
     openTasks ? `- Open Tasks:\n${openTasks}` : "- Open Tasks: None",
-    `- Agents: ${agents || "None"}`,
-  ].join("\n");
+    `- Specialist Fleet: ${agents || "None"}`,
+    `- Active Tools & Capabilities: ${customTools || "Standard Domain Tools"}`,
+    domainMems ? `- Recent Research & Memory Bank:\n${domainMems}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function normalizeNvidiaChatHistory(

@@ -172,9 +172,8 @@ export async function reconcileAndPersistLifecycle(
         `;
       }
     } else if (
-      worker.role !== "orchestrator" &&
-      worker.role !== "treasury" &&
-      worker.task?.startsWith("[tsk_")
+      worker.task?.startsWith("[tsk_") ||
+      worker.task?.startsWith("[EVO:")
     ) {
       await sql`
         UPDATE cletus_workers SET task = 'Standby — ready for assignment' WHERE id = ${worker.id}
@@ -207,7 +206,10 @@ export async function runHeartbeatSweep(
   const now = Date.now();
 
   if (inFlightSweep) {
-    return inFlightSweep;
+    if (!forceAll) {
+      return inFlightSweep;
+    }
+    await inFlightSweep;
   }
 
   if (!forceAll && now - lastSweepCompletedAt < cooldownMs) {
@@ -325,11 +327,12 @@ export async function runHeartbeatSweep(
           }
 
           case "stale_slot_reaper": {
+            const latestForReap = await readSnapshotFromDb(sql);
             const reap = computeStaleReapActions({
-              tasks: snap.tasks,
-              workQueue: snap.workQueue,
-              inbox: snap.inbox,
-              children: snap.children,
+              tasks: latestForReap.tasks,
+              workQueue: latestForReap.workQueue,
+              inbox: latestForReap.inbox,
+              children: latestForReap.children,
               now: cadenceNow,
             });
 
@@ -350,7 +353,7 @@ export async function runHeartbeatSweep(
               repaired += 1;
             }
             for (const tid of reap.tasksToResetAssigned) {
-              const target = snap.tasks.find((t) => t.id === tid);
+              const target = latestForReap.tasks.find((t) => t.id === tid);
               await sql`
                 UPDATE cletus_tasks
                 SET status = 'assigned', updated_at = ${cadenceNow}
@@ -484,7 +487,26 @@ export async function runHeartbeatSweep(
               repaired += 1;
             }
 
-            summary = `Next: ${plan.trajectory.slug} (${plan.actorName}) · ${gaps.missingDomainCapabilities.length} forgeable, ${gaps.untestedTools.length} untested, ${gaps.unboundTools.length} unbound.`;
+            if (latest.evolutionSummary.isIdle) {
+              try {
+                const { runCletusAgentTurn } = await import("./agent-runner.server");
+                const evoTurn = await runCletusAgentTurn(sql, { forceEvolution: true });
+                repaired += 1;
+                summary += ` · [REVOLUTIONARY SELF-EVOLUTION EXECUTED] ${evoTurn.actorName} completed ${evoTurn.mode} turn (${evoTurn.toolsUsed.length} tools).`;
+              } catch (err: any) {
+                summary += ` · [SELF-EVOLUTION STANDBY] ${err.message || String(err)}`;
+              }
+            }
+
+            try {
+              const { runMetaLearningCycle } = await import("./meta-learning.server");
+              const meta = await runMetaLearningCycle(sql);
+              summary += ` · [META-LEARNING] Analyzed ${meta.totalTracesAnalyzed} traces, extracted ${meta.heuristicsExtracted} heuristic (conf: ${meta.confidenceEvolution}).`;
+            } catch (err: any) {
+              summary += ` · [META-LEARNING STANDBY] ${err.message || String(err)}`;
+            }
+
+            summary = `Next: ${plan.trajectory.slug} (${plan.actorName}) · ${gaps.missingDomainCapabilities.length} forgeable, ${gaps.untestedTools.length} untested, ${gaps.unboundTools.length} unbound.` + (latest.evolutionSummary.isIdle ? " (Idle Self-Evolution Active)" : "");
             break;
           }
 

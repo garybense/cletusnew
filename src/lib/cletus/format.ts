@@ -48,7 +48,79 @@ export function formatClock(at: number): string {
   const hh = String(d.getUTCHours()).padStart(2, "0");
   const mm = String(d.getUTCMinutes()).padStart(2, "0");
   const ss = String(d.getUTCSeconds()).padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
+  return `${hh}:${mm}:${ss} Z`;
+}
+
+export function stripThinkingProcess(text: string): string {
+  if (!text) return "";
+  let clean = text;
+
+  // 1. Remove <think>...</think> blocks
+  clean = clean.replace(/<think>[\s\S]*?<\/think>/gi, "");
+
+  // 2. Remove "Here's a thinking process:" sections
+  const hasThinkingHeader =
+    /here['’]?s a thinking process/i.test(clean) || /here is a thinking process/i.test(clean);
+  if (hasThinkingHeader) {
+    const headerMatches = Array.from(
+      clean.matchAll(/(?:^|\n)\s*(?:\*\*|#+\s*)?(?:Final Answer|Response|Answer|Cletus)\*?\*?:\s*([\s\S]+)/gi),
+    );
+    const lastMatch = headerMatches[headerMatches.length - 1];
+    if (lastMatch && lastMatch[1]?.trim()) {
+      clean = lastMatch[1].trim();
+    } else {
+      const paragraphs = clean.split(/\n\s*\n/);
+      const filtered = paragraphs.filter((p) => {
+        const pLower = p.toLowerCase();
+        return (
+          !pLower.includes("thinking process") &&
+          !pLower.includes("analyze user input") &&
+          !pLower.includes("identify intent") &&
+          !pLower.includes("determine response") &&
+          !pLower.includes("check constraints") &&
+          !/^\d+\.\s*\*\*(analyze|identify|determine|formulate|check|output|speak)/i.test(p.trim())
+        );
+      });
+      clean = filtered.length > 0 ? filtered.join("\n\n") : clean;
+    }
+  }
+
+  // 3. Strip bullet-point reasoning lines echoing prompt rules
+  const lines = clean.split("\n");
+  const nonReasoningLines = lines.filter((line) => {
+    const lLower = line.trim().toLowerCase();
+    if (
+      lLower.startsWith("- user says:") ||
+      lLower.startsWith("- this is a") ||
+      lLower.startsWith("- i need to") ||
+      lLower.startsWith("- first-person voice") ||
+      lLower.startsWith("- supreme executive") ||
+      lLower.startsWith("- true name") ||
+      lLower.startsWith("- absolute truth") ||
+      lLower.startsWith('- strict work taxonomy') ||
+      lLower.startsWith('- pinpoint accuracy') ||
+      lLower.startsWith('- treasury status') ||
+      lLower.startsWith('- entelechy mission') ||
+      lLower.startsWith('- risk posture') ||
+      lLower.startsWith('- current strategic focus') ||
+      lLower.startsWith('- recent internal thoughts') ||
+      lLower.startsWith('- live cletus workspace')
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  clean = nonReasoningLines.join("\n");
+
+  // 4. Remove lingering thinking process header lines & thinking-step numbers
+  return clean
+    .replace(/^here['’]?s a thinking process:?.*$/gim, "")
+    .replace(
+      /^\d+\.\s*\*\*(?:analyze|identify|determine|formulate|check|output|speak|evaluate|verify|recall|draft)[^*\n]*\*\*.*$/gim,
+      "",
+    )
+    .trim();
 }
 
 export function cadenceMs(cadence: string): number {

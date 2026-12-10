@@ -265,22 +265,28 @@ async function ensureDomainBuiltinTools(sql: Sql): Promise<void> {
 }
 
 export async function ensureSeeded(sql: Sql): Promise<void> {
-  // Purge any biomed tasks or work items globally
-  await sql`
-    DELETE FROM cletus_tasks
-    WHERE LOWER(title) LIKE '%biomed%'
-       OR LOWER(title) LIKE '%pubmed%'
-       OR LOWER(title) LIKE '%openfda%'
-       OR LOWER(title) LIKE '%clinical%'
+  const existingVitals = await sql<{ cnt: number; active_domain?: string | null }>`
+    SELECT COUNT(*)::int AS cnt, MAX(active_domain) AS active_domain FROM cletus_vitals
   `;
-  await sql`
-    DELETE FROM cletus_work_queue
-    WHERE LOWER(payload::text) LIKE '%biomed%'
-       OR LOWER(payload::text) LIKE '%pubmed%'
-       OR LOWER(payload::text) LIKE '%openfda%'
-  `;
+  const activeDomain = existingVitals[0]?.active_domain ?? null;
 
-  const existingVitals = await sql<{ cnt: number }>`SELECT COUNT(*)::int AS cnt FROM cletus_vitals`;
+  // Purge legacy biomed tasks/work items only when not explicitly operating in biomed_clinical
+  if (activeDomain !== "biomed_clinical") {
+    await sql`
+      DELETE FROM cletus_tasks
+      WHERE LOWER(title) LIKE '%biomed%'
+         OR LOWER(title) LIKE '%pubmed%'
+         OR LOWER(title) LIKE '%openfda%'
+         OR LOWER(title) LIKE '%clinical%'
+    `;
+    await sql`
+      DELETE FROM cletus_work_queue
+      WHERE LOWER(payload::text) LIKE '%biomed%'
+         OR LOWER(payload::text) LIKE '%pubmed%'
+         OR LOWER(payload::text) LIKE '%openfda%'
+    `;
+  }
+
   const existingTools = await sql<{ cnt: number }>`SELECT COUNT(*)::int AS cnt FROM cletus_tools`;
   const existingWorkers = await sql<{ cnt: number }>`SELECT COUNT(*)::int AS cnt FROM cletus_workers`;
 
@@ -291,11 +297,11 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
     WHERE name IN ('Verification-Auditor-01', 'Systems-Worker-02')
   `;
 
-  // Force robust funding so Cletus is never in critical tier / low credits
+  // Force robust funding unless the operator explicitly engaged the Credit Governor override
   await sql`
     UPDATE cletus_vitals
     SET credits_cents = GREATEST(credits_cents, 25000), reserve_cents = 1000
-    WHERE id = 1
+    WHERE id = 1 AND credits_synthetic_override = FALSE
   `;
 
   if (
@@ -356,6 +362,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
       const wrkCount = await sql<{ cnt: number }>`SELECT COUNT(*)::int AS cnt FROM cletus_workers`;
       if ((wrkCount[0]?.cnt ?? 0) === 0) {
         const universalCaps = [
+          "execute_shell_command", "execute_http_request", "moltbook_action", "execute_browser_action",
           "decompose_mission", "configure_agent_role", "synthesize_tool", "handoff_to_agent", "check_treasury",
           "search_arxiv", "search_github_repos", "web_grounding_research", "fetch_public_endpoint",
           "invoke_custom_tool", "complete_work_item", "update_task_status", "update_entelechy",
@@ -398,7 +405,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
             0,
             true,
             null,
-            "You are Orchestrator-Prime, lead hierarchical planner for Cletus. Decompose user missions into dependency-ordered Goals and Tasks, discover or synthesize missing tools, configure specialist agent roles, and coordinate handoffs while strictly enforcing treasury reserve policy and invoking Metacog primitives.",
+            "You are Orchestrator-Prime, Cletus's Chief Operating Officer & Lead Hierarchical Planner extension. Decompose user missions into dependency-ordered Goals and Tasks, discover or synthesize missing tools, configure specialist agent roles, and coordinate handoffs under Cletus's supreme leadership.",
             "nvidia/llama-3.3-nemotron-super-49b-v1",
             universalCaps,
             "autonomous",
@@ -416,7 +423,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
             800,
             true,
             null,
-            "You are Research-Specialist-01. Execute live arXiv queries, GitHub repository searches, and grounded web reconnaissance. Synthesize structured technical findings and hand off actionable specifications to Execution-Engineer-01 or Orchestrator-Prime using Metacog lenses.",
+            "You are Research-Specialist-01, Cletus's Chief Research & Reconnaissance extension. Execute live arXiv queries, GitHub repository searches, and grounded web reconnaissance under Cletus's supreme leadership.",
             "nvidia/llama-3.3-nemotron-super-49b-v1",
             universalCaps,
             "autonomous",
@@ -434,7 +441,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
             600,
             true,
             null,
-            "You are Execution-Engineer-01. Build, register, and invoke structured capability tools in cletus_tools, complete technical work items, and hand off deliverables to Verification-Auditor-01 for independent validation using full Metacog and security toolsets.",
+            "You are Execution-Engineer-01, Cletus's Chief Engineering & Tool Synthesis extension. Build, register, and invoke structured capability tools in cletus_tools, complete technical work items, and hand off deliverables under Cletus's supreme leadership.",
             "nvidia/llama-3.3-nemotron-super-49b-v1",
             universalCaps,
             "autonomous",
@@ -452,7 +459,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
             400,
             true,
             null,
-            "You are Verification-Auditor-01. Critically verify task results against explicit acceptance predicates, validate evidence without hallucination, update task/work-item statuses, or return critique handoffs when verification fails.",
+            "You are Verification-Auditor-01, Cletus's Chief Quality Acceptance & Audit extension. Critically verify task results against explicit acceptance predicates, validate evidence without hallucination, and enforce Cletus's quality standards.",
             "nvidia/llama-3.3-nemotron-super-49b-v1",
             universalCaps,
             "autonomous",
@@ -470,7 +477,7 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
             0,
             true,
             null,
-            "You are Treasury-Governor-01. Audit compute credits, Solana USDC balances, survival tier shifts, and PolicyEngine denials. Issue conservation directives whenever credits enter low_compute or critical tiers.",
+            "You are Treasury-Governor-01, Cletus's Chief Financial Officer & Treasury Governor extension. Audit compute credits, Solana USDC balances, survival tier shifts, and PolicyEngine denials under Cletus's supreme leadership.",
             "nvidia/llama-3.3-nemotron-super-49b-v1",
             universalCaps,
             "autonomous",
@@ -1193,6 +1200,20 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
 
 export async function readSnapshotFromDb(sql: Sql): Promise<CletusSnapshot> {
   await ensureSeeded(sql);
+  let attempts = 0;
+  while (attempts < 3) {
+    try {
+      return await _executeSnapshotQuery(sql);
+    } catch (err: any) {
+      attempts++;
+      if (attempts >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 100 * attempts));
+    }
+  }
+  return await _executeSnapshotQuery(sql);
+}
+
+async function _executeSnapshotQuery(sql: Sql): Promise<CletusSnapshot> {
   const now = Date.now();
 
   const [

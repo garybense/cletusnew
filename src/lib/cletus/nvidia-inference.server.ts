@@ -16,7 +16,9 @@ import { readSnapshotFromDb } from "./seed.server";
 import {
   callNvidiaAsrWithFallback,
   callNvidiaChatCompletions,
+  executeMasTool,
   getNvidiaConfig,
+  MAS_TOOL_DEFINITIONS,
   runMapsGroundingResearch,
   runWebGroundingResearch,
   type NvidiaChatMessageParam,
@@ -143,11 +145,77 @@ export async function sendNvidiaChatTurn(
         ...history,
         { role: "user", content: input.message },
       ];
-      const completion = await callNvidiaChatCompletions({
-        model: effectiveModel,
-        messages,
-      });
-      text = completion.content || "No response text returned by NVIDIA NIM.";
+
+      let rounds = 0;
+      while (rounds < 5) {
+        rounds++;
+        const completion = await callNvidiaChatCompletions({
+          model: effectiveModel,
+          messages,
+          tools: MAS_TOOL_DEFINITIONS,
+        });
+
+        if (completion.toolCalls.length === 0) {
+          text = completion.content || "No response text returned by NVIDIA NIM.";
+          break;
+        }
+
+        messages.push({
+          role: "assistant",
+          content: completion.content || null,
+          tool_calls: completion.toolCalls,
+        });
+
+        for (const call of completion.toolCalls) {
+          const toolName = call.function.name || "unknown";
+          let args: Record<string, unknown> = {};
+          try {
+            args = JSON.parse(call.function.arguments || "{}");
+          } catch {}
+
+          const snapForTool = snapshot || (await readSnapshotFromDb(sql));
+          let toolRes = await executeMasTool(
+            sql,
+            snapForTool,
+            "Cletus-NIM-Console",
+            toolName,
+            args,
+          );
+
+          if (toolRes.ok === false) {
+            try {
+              const { refineAndRetryTool } = await import("./tool-refinement-engine.server");
+              const refinement = await refineAndRetryTool(sql, {
+                toolName,
+                args,
+                errorOrResult: toolRes.error,
+              });
+              if (refinement.patchApplied && refinement.refinedArgs) {
+                toolRes = await executeMasTool(
+                  sql,
+                  snapForTool,
+                  "Cletus-NIM-Console",
+                  toolName,
+                  refinement.refinedArgs,
+                );
+              }
+            } catch {}
+          }
+
+          const rawToolStr = JSON.stringify(toolRes);
+          const sanitizedToolStr =
+            rawToolStr.length > 2500
+              ? rawToolStr.slice(0, 2500) + "... [truncated for context efficiency]"
+              : rawToolStr;
+
+          messages.push({
+            role: "tool",
+            tool_call_id: call.id,
+            name: toolName,
+            content: sanitizedToolStr,
+          });
+        }
+      }
     }
 
     const userMsgId = nid("msgc");

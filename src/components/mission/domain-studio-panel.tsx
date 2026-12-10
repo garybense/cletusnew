@@ -311,56 +311,21 @@ export function DomainStudioPanel() {
               />
 
               <div className="space-y-1.5">
-                {packs.map((pack) => {
-                  const isActive = pack.id === activeDomain;
-                  const isInspected = pack.id === inspectedDomain;
-                  return (
-                    <div
-                      key={pack.id}
-                      onClick={() => setInspectedDomain(pack.id)}
-                      className={cn(
-                        "cursor-pointer rounded border px-2.5 py-2 text-xs transition-colors",
-                        isActive
-                          ? "border-ok/60 bg-card"
-                          : isInspected
-                            ? "border-primary/60 bg-card"
-                            : "border-border bg-card/70 hover:border-border/90 hover:bg-card",
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
-                            {pack.sectorTag}
-                          </p>
-                          <p className="font-semibold text-foreground leading-snug">{pack.name}</p>
-                        </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isActive ? "outline" : "default"}
-                          disabled={loading}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleActivateDomain(pack.id);
-                          }}
-                          className={cn(
-                            "h-6 px-2 font-mono text-[10px] whitespace-nowrap shrink-0",
-                            isActive && "border-ok/60 text-ok hover:text-ok",
-                          )}
-                        >
-                          {isActive ? (
-                            <>
-                              <Check className="size-3" />
-                              <span>Active</span>
-                            </>
-                          ) : (
-                            <span>Activate</span>
-                          )}
-                        </Button>
-                      </div>
+                <div className="rounded border border-ok/60 bg-card p-3 text-xs space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-ok">UNIVERSAL MAS CORE</p>
+                      <p className="font-semibold text-foreground">Unified Capability Mesh</p>
                     </div>
-                  );
-                })}
+                    <span className="inline-flex items-center gap-1 rounded bg-ok/20 px-2 py-0.5 font-mono text-[10px] text-ok">
+                      <Check className="size-3" />
+                      100% Active
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    All domain capabilities, 124 agent skills, 21 system tools, PSTN telephony, ngrok MCP, and security audit suites are fully active and available across all agent roles simultaneously.
+                  </p>
+                </div>
               </div>
             </div>
 

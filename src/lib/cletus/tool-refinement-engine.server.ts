@@ -60,31 +60,34 @@ export function selectOptimalTool(
       if (cleanName.includes(token)) score += 0.35;
     }
 
+    let toolMatchedCap = "general_capability";
+
     // Keyword heuristics
     if (cleanTask.includes("research") || cleanTask.includes("search")) {
       if (cleanName.includes("search") || cleanName.includes("arxiv") || cleanName.includes("grounding")) {
         score += 0.5;
-        matchedCap = "live_research_ingestion";
+        toolMatchedCap = "live_research_ingestion";
       }
     }
 
     if (cleanTask.includes("code") || cleanTask.includes("refactor")) {
       if (cleanName.includes("synthesize") || cleanName.includes("code")) {
         score += 0.5;
-        matchedCap = "code_synthesis_and_engineering";
+        toolMatchedCap = "code_synthesis_and_engineering";
       }
     }
 
     if (cleanTask.includes("treasury") || cleanTask.includes("credit")) {
       if (cleanName.includes("treasury")) {
         score += 0.6;
-        matchedCap = "treasury_capital_governance";
+        toolMatchedCap = "treasury_capital_governance";
       }
     }
 
     if (score > maxScore) {
       maxScore = score;
       bestTool = tool;
+      matchedCap = toolMatchedCap;
     }
   }
 
@@ -159,9 +162,9 @@ export async function refineAndRetryTool(
     for (const k of Object.keys(refinedArgs)) {
       if (refinedArgs[k] === undefined || refinedArgs[k] === null) {
         refinedArgs[k] = "";
+        patchApplied = true;
       }
     }
-    patchApplied = true;
   } else if (diag.category === "insufficient_output") {
     // Widen query if present
     if (typeof refinedArgs.query === "string") {
