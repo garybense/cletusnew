@@ -1398,7 +1398,7 @@ async function _executeSnapshotQuery(sql: Sql): Promise<CletusSnapshot> {
       level: string;
       source: string;
       message: string;
-    }>`SELECT * FROM cletus_logs ORDER BY at DESC LIMIT 1000`,
+    }>`SELECT * FROM cletus_logs ORDER BY at DESC LIMIT 2500`,
     sql<{
       id: string;
       at: number;

@@ -1782,7 +1782,7 @@ export const exportAuditTrailServer = createServerFn({ method: "POST" })
     const sql = await getSql();
     const format = data.format ?? "json";
     const logRows = await sql<{ id: string; at: number; level: string; source: string; message: string }>`
-      SELECT id, at, level, source, message FROM cletus_logs ORDER BY at DESC LIMIT 200
+      SELECT id, at, level, source, message FROM cletus_logs ORDER BY at DESC LIMIT 2500
     `;
 
     if (format === "csv") {
