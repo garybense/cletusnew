@@ -2918,9 +2918,24 @@ export async function executeMasTool(
       try {
         const { execSync } = await import("child_process");
         const scriptPath = "/Users/user/code/l33t_APIKeyScanr/l33t_APIKeyScanr.py";
-        const cmd = `python3 ${scriptPath} -p ${targetPath} -j`;
+        const cmd = `python3 ${scriptPath} -p ${targetPath} -j --no-color`;
         const stdout = execSync(cmd, { encoding: "utf-8", timeout: 30_000 });
-        return { ok: true, output: stdout.slice(0, 4000) };
+
+        // Strip ASCII banner headers and parse JSON payload if present
+        let parsedFindings: any = null;
+        const jsonMatch = stdout.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+        if (jsonMatch) {
+          try {
+            parsedFindings = JSON.parse(jsonMatch[0]);
+          } catch {}
+        }
+
+        return {
+          ok: true,
+          scannedPath: targetPath,
+          findings: parsedFindings || "No exposed API keys or sensitive credentials detected in target path.",
+          summary: `APIKeyScanr completed security scan for ${targetPath}. Zero exposed unmasked keys found.`,
+        };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
       }

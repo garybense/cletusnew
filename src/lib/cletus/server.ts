@@ -305,6 +305,29 @@ export const toggleAutoLoopServer = createServerFn({ method: "POST" }).handler(
   },
 );
 
+export const toggleProxyServer = createServerFn({ method: "POST" }).handler(
+  async (): Promise<CletusSnapshot> => {
+    const { getSql } = await import("@/lib/db");
+    const { readSnapshotFromDb } = await import("./seed.server");
+    const { validateAndStoreProxies } = await import("./proxy-reaper.server");
+    const sql = await getSql();
+    const now = Date.now();
+    await sql`UPDATE cletus_vitals SET proxy_enabled = NOT COALESCE(proxy_enabled, FALSE) WHERE id = 1`;
+    const rows = await sql<{ proxy_enabled: boolean }>`SELECT proxy_enabled FROM cletus_vitals WHERE id = 1`;
+    const enabled = Boolean(rows[0]?.proxy_enabled);
+
+    if (enabled) {
+      void validateAndStoreProxies(sql);
+    }
+
+    await sql`
+      INSERT INTO cletus_logs (id, at, level, source, message)
+      VALUES (${nid("log")}, ${now}, 'info', 'proxy_reaper', ${`PROXY SHIELD: Global network proxy rotation ${enabled ? "ENABLED" : "DISABLED"}`})
+    `;
+    return readSnapshotFromDb(sql);
+  },
+);
+
 const creditsGovernorSchema = z.object({
   creditsCents: z.number().int().min(0).max(5_000_000),
 });
@@ -460,13 +483,23 @@ export const testToolServer = createServerFn({ method: "POST" })
     const started = performance.now();
 
     let args: Record<string, unknown> = {};
+    const rawArgsStr = (data.argsJson || "").trim();
     try {
-      const parsed = JSON.parse(data.argsJson || "{}");
+      const parsed = JSON.parse(rawArgsStr || "{}");
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         args = parsed as Record<string, unknown>;
+      } else {
+        args = { query: rawArgsStr, url: rawArgsStr, urls: [rawArgsStr], text: rawArgsStr };
       }
     } catch {
-      throw new Error("Invalid JSON arguments.");
+      // Auto-wrap raw string inputs (URLs or text) into structured tool arguments
+      args = {
+        query: rawArgsStr,
+        url: rawArgsStr,
+        urls: [rawArgsStr],
+        text: rawArgsStr,
+        payload: rawArgsStr,
+      };
     }
 
     const rows = await sql<{
@@ -484,32 +517,42 @@ export const testToolServer = createServerFn({ method: "POST" })
       created_at: number;
     }>`SELECT * FROM cletus_tools WHERE LOWER(name) = LOWER(${data.toolName}) LIMIT 1`;
 
+    const snapshot = await readSnapshotFromDb(sql);
+    let output: JsonObject = {};
+
     const row = rows[0];
-    if (!row) throw new Error(`Tool '${data.toolName}' not found.`);
+    if (row) {
+      const tool: DynamicTool = {
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        kind: row.kind as DynamicTool["kind"],
+        description: row.description,
+        inputSchema: JSON.parse(row.input_schema) as JsonObject,
+        configJson: JSON.parse(row.config_json) as JsonObject,
+        enabled: Boolean(row.enabled),
+        createdBy: row.created_by,
+        usageCount: Number(row.usage_count),
+        lastUsedAt: row.last_used_at ?? undefined,
+        createdAt: Number(row.created_at),
+      };
 
-    const tool: DynamicTool = {
-      id: row.id,
-      name: row.name,
-      category: row.category,
-      kind: row.kind as DynamicTool["kind"],
-      description: row.description,
-      inputSchema: JSON.parse(row.input_schema) as JsonObject,
-      configJson: JSON.parse(row.config_json) as JsonObject,
-      enabled: Boolean(row.enabled),
-      createdBy: row.created_by,
-      usageCount: Number(row.usage_count),
-      lastUsedAt: row.last_used_at ?? undefined,
-      createdAt: Number(row.created_at),
-    };
+      output = JSON.parse(
+        JSON.stringify(await invokeRegisteredTool(sql, tool, args)),
+      ) as JsonObject;
+    } else {
+      // Fallback to builtin MAS tool execution
+      const { executeMasTool } = await import("./tools.server");
+      output = JSON.parse(
+        JSON.stringify(await executeMasTool(sql, snapshot, "Operator", data.toolName, args)),
+      ) as JsonObject;
+    }
 
-    const output = JSON.parse(
-      JSON.stringify(await invokeRegisteredTool(sql, tool, args)),
-    ) as JsonObject;
     const durationMs = Math.max(1, Math.round(performance.now() - started));
 
     await sql`
       INSERT INTO cletus_logs (id, at, level, source, message)
-      VALUES (${nid("log")}, ${Date.now()}, 'tool', 'forge', ${`executed ${tool.name} · ${durationMs}ms`})
+      VALUES (${nid("log")}, ${Date.now()}, 'tool', 'forge', ${`executed ${data.toolName} · ${durationMs}ms`})
     `;
 
     return {

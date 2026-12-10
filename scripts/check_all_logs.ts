@@ -2,14 +2,25 @@ import "dotenv/config";
 import { getSql } from "@/lib/db";
 
 async function main() {
+  console.log("=== CHECKING ALL RECENT CLETUS DATABASE LOGS ===");
   const sql = await getSql();
-  const logs = await sql<{ source: string; message: string; at: number }>`
-    SELECT source, message, at FROM cletus_logs ORDER BY at DESC LIMIT 10
+
+  const allLogs = await sql<{ id: string; at: number; level: string; source: string; message: string }>`
+    SELECT id, at, level, source, message
+    FROM cletus_logs
+    ORDER BY at DESC
+    LIMIT 25
   `;
-  console.log("=== RECENT CLETUS MAS LOGS ===");
-  for (const l of logs) {
-    console.log(`[${l.source}] ${l.message}`);
+
+  console.log(`Retrieved ${allLogs.length} recent log entries:\n`);
+
+  for (const log of allLogs) {
+    const timeStr = new Date(log.at).toISOString();
+    console.log(`[${timeStr}] [${log.level.toUpperCase()}] [${log.source}] ${log.message}`);
   }
 }
 
-main().catch(console.error);
+main().catch((err) => {
+  console.error("Log check error:", err);
+  process.exit(1);
+});

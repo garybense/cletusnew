@@ -20,6 +20,7 @@ import {
   synthesizeToolServer,
   testToolServer,
   toggleAutoLoopServer,
+  toggleProxyServer,
   toggleEvolutionTrajectoryServer,
   togglePausedServer,
   toggleSkillServer,
@@ -59,7 +60,8 @@ const INITIAL_SNAPSHOT: CletusSnapshot = {
     sleepUntil: null,
     creator: CREATOR,
     sigil: "CLETUS-CORE-01",
-    autoLoop: false,
+    autoLoop: true,
+    proxyEnabled: false,
     activeMissionId: null,
     activeDomain: "mas_rnd",
     creditsSyntheticOverride: false,
@@ -194,6 +196,7 @@ export interface CletusStore extends CletusSnapshot {
   ) => Promise<{ ok: boolean; missionId?: string; error?: string }>;
   toggleEvolutionTrajectory: (slug: EvolutionTrajectorySlug) => Promise<void>;
   toggleAutoLoop: () => Promise<void>;
+  toggleProxy: () => Promise<void>;
   setSimulatedCredits: (creditsCents: number) => Promise<void>;
   configureAgent: (input: {
     agentName: string;
@@ -459,6 +462,18 @@ export const useCletusStore = create<CletusStore>((set, get) => ({
       get().applySnapshot(snap);
     } catch (err) {
       set({ turnError: `Failed to toggle auto-loop: ${errorMessage(err)}` });
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  toggleProxy: async () => {
+    set({ loading: true, turnError: null });
+    try {
+      const snap = await toggleProxyServer();
+      get().applySnapshot(snap);
+    } catch (err) {
+      set({ turnError: `Failed to toggle proxy rotation: ${errorMessage(err)}` });
     } finally {
       set({ loading: false });
     }

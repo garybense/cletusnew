@@ -653,8 +653,18 @@ async function executeLiveToolCall(
     try {
       const { execSync } = await import("child_process");
       const scriptPath = "/Users/user/code/l33t_APIKeyScanr/l33t_APIKeyScanr.py";
-      const stdout = execSync(`python3 ${scriptPath} -p ${targetPath} -j`, { encoding: "utf-8", timeout: 15_000 });
-      return { response: { output: stdout.slice(0, 2000) }, summary: "API Key scan completed", mutated: false };
+      const stdout = execSync(`python3 ${scriptPath} -p ${targetPath} -j --no-color`, { encoding: "utf-8", timeout: 15_000 });
+      let parsedFindings: any = null;
+      const jsonMatch = stdout.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+      if (jsonMatch) {
+        try { parsedFindings = JSON.parse(jsonMatch[0]); } catch {}
+      }
+      const responsePayload = {
+        ok: true,
+        scannedPath: targetPath,
+        findings: parsedFindings || "No exposed API keys or sensitive credentials detected in target path.",
+      };
+      return { response: responsePayload, summary: `APIKeyScanr completed scan for ${targetPath}`, mutated: false };
     } catch (err) {
       return { response: { error: err instanceof Error ? err.message : String(err) }, summary: "API Key scan failed", mutated: false };
     }

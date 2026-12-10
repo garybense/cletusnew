@@ -28,6 +28,7 @@ const SAMPLE_VITALS: Vitals = {
   creator: "creator",
   sigil: "CLETUS-CORE-01",
   autoLoop: false,
+  proxyEnabled: false,
   activeMissionId: "msn_core_01",
   activeDomain: "mas_rnd",
   creditsSyntheticOverride: false,

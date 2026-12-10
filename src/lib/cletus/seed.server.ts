@@ -1951,6 +1951,7 @@ async function _executeSnapshotQuery(sql: Sql): Promise<CletusSnapshot> {
       creator: v.creator,
       sigil: v.sigil,
       autoLoop: Boolean(v.auto_loop),
+      proxyEnabled: Boolean((v as any).proxy_enabled),
       activeMissionId,
       activeDomain,
       creditsSyntheticOverride: Boolean(v.credits_synthetic_override),

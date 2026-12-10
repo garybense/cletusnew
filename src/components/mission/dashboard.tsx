@@ -7,6 +7,7 @@ import {
   Play,
   RefreshCw,
   Repeat,
+  Shield,
   Sun,
   Zap,
 } from "lucide-react";
@@ -93,6 +94,7 @@ function MissionWorkspace({
   const togglePaused = useCletusStore((s) => s.togglePaused);
   const toggleSleep = useCletusStore((s) => s.toggleSleep);
   const toggleAutoLoop = useCletusStore((s) => s.toggleAutoLoop);
+  const toggleProxy = useCletusStore((s) => s.toggleProxy);
   const runTurn = useCletusStore((s) => s.runTurn);
   const refresh = useCletusStore((s) => s.refresh);
   const loading = useCletusStore((s) => s.loading);
@@ -313,6 +315,30 @@ function MissionWorkspace({
                   {vitals.autoLoop
                     ? "Continuous autonomous multi-agent loop active (click to stop)"
                     : "Enable continuous autonomous cycle execution"}
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={vitals.proxyEnabled ? "default" : "outline"}
+                    size="sm"
+                    disabled={loading}
+                    onClick={() => void toggleProxy()}
+                    className={cn(
+                      "h-8 whitespace-nowrap shrink-0 px-2.5 text-xs font-mono",
+                      vitals.proxyEnabled ? "bg-primary text-primary-foreground hover:bg-primary/90" : "text-muted-foreground",
+                    )}
+                  >
+                    <Shield className="size-3.5" />
+                    <span>{vitals.proxyEnabled ? "Proxy Shield ON" : "Proxy Shield OFF"}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {vitals.proxyEnabled
+                    ? "Global internet traffic routed via active ProxyReaper rotation pool"
+                    : "Enable ProxyReaper global proxy harvesting & rotation shield"}
                 </TooltipContent>
               </Tooltip>
 

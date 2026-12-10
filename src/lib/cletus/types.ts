@@ -401,6 +401,7 @@ export interface Vitals {
   creator: string;
   sigil: string;
   autoLoop: boolean;
+  proxyEnabled: boolean;
   activeMissionId: string | null;
   activeDomain: DomainId;
   creditsSyntheticOverride: boolean;

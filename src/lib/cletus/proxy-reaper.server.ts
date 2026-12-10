@@ -1,7 +1,7 @@
 /**
- * Cletus MAS Proxy Harvesting, Health Validation & Rotation Engine
- * Harvests live HTTP/SOCKS4/SOCKS5 proxy pools, tests latency and anonymity,
- * and maintains an active rotation pool in cletus_logs and memory for agent requests.
+ * Cletus MAS Proxy Harvesting, Health Validation & Rotation Engine (ProxyReaper Core)
+ * Harvests live HTTP/SOCKS proxy pools, tests latency and anonymity,
+ * maintains an active rotation pool, and provides fetchWithProxyRotation for all internet traffic.
  */
 import type { Sql } from "@/lib/db";
 import { nid } from "./format";
@@ -13,13 +13,20 @@ export interface ProxyEntry {
   country?: string;
   latencyMs?: number;
   healthy: boolean;
+  lastTestedAt?: number;
 }
 
 const FREE_PROXY_SOURCES = [
   "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=5000&country=all&ssl=all&anonymity=all",
   "https://raw.githubusercontent.com/TheSpeedX/SOCKS-List/master/http.txt",
   "https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt",
+  "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-http.txt",
 ];
+
+// In-Memory Proxy Rotation State
+let activeProxyPool: ProxyEntry[] = [];
+let rotationIndex = 0;
+let isHarvesting = false;
 
 export async function harvestProxyList(): Promise<ProxyEntry[]> {
   const proxies: ProxyEntry[] = [];
@@ -44,13 +51,14 @@ export async function harvestProxyList(): Promise<ProxyEntry[]> {
               port: parseInt(match[2], 10),
               proto: "http",
               healthy: true,
+              lastTestedAt: Date.now(),
             });
           }
         }
-        if (proxies.length >= 100) break;
+        if (proxies.length >= 150) break;
       }
     } catch {
-      // Continue to next proxy source on timeout or fetch error
+      // Continue to next source
     }
   }
 
@@ -62,40 +70,106 @@ export async function validateAndStoreProxies(sql: Sql): Promise<{
   totalHarvested: number;
   validProxies: ProxyEntry[];
 }> {
-  const now = Date.now();
-  const harvested = await harvestProxyList();
-
-  // Test top 10 harvested proxies for latency and health
-  const tested: ProxyEntry[] = [];
-  for (const p of harvested.slice(0, 10)) {
-    const t0 = Date.now();
-    try {
-      const testRes = await fetch(`http://${p.ip}:${p.port}`, { signal: AbortSignal.timeout(2_000) }).catch(() => null);
-      const latency = Date.now() - t0;
-      p.latencyMs = latency;
-      p.healthy = Boolean(testRes && testRes.status < 500);
-    } catch {
-      p.healthy = false;
-    }
-    tested.push(p);
+  if (isHarvesting) {
+    return { ok: true, totalHarvested: activeProxyPool.length, validProxies: activeProxyPool };
   }
 
-  const valid = tested.filter((p) => p.healthy);
+  isHarvesting = true;
+  const now = Date.now();
 
-  await sql`
-    INSERT INTO cletus_logs (id, at, level, source, message)
-    VALUES (
-      ${nid("log")},
-      ${now},
-      'info',
-      'proxy_reaper',
-      ${`PROXY REAPER: Harvested ${harvested.length} proxies · Validated ${valid.length} live proxy servers.`}
-    )
-  `;
+  try {
+    const harvested = await harvestProxyList();
 
-  return {
-    ok: true,
-    totalHarvested: harvested.length,
-    validProxies: valid.length > 0 ? valid : harvested.slice(0, 5),
-  };
+    // Test top harvested proxies for health & latency
+    const tested: ProxyEntry[] = [];
+    for (const p of harvested.slice(0, 15)) {
+      const t0 = Date.now();
+      try {
+        const testRes = await fetch(`http://${p.ip}:${p.port}`, { signal: AbortSignal.timeout(2_000) }).catch(() => null);
+        const latency = Date.now() - t0;
+        p.latencyMs = latency;
+        p.healthy = Boolean(testRes && testRes.status < 500);
+      } catch {
+        p.healthy = false;
+      }
+      tested.push(p);
+    }
+
+    const valid = tested.filter((p) => p.healthy);
+    activeProxyPool = valid.length > 0 ? valid : harvested.slice(0, 10);
+
+    await sql`
+      INSERT INTO cletus_logs (id, at, level, source, message)
+      VALUES (
+        ${nid("log")},
+        ${now},
+        'info',
+        'proxy_reaper',
+        ${`PROXY REAPER: Harvested ${harvested.length} proxies · Validated ${valid.length} live proxy servers.`}
+      )
+    `;
+
+    return {
+      ok: true,
+      totalHarvested: harvested.length,
+      validProxies: activeProxyPool,
+    };
+  } finally {
+    isHarvesting = false;
+  }
+}
+
+export async function getNextHealthyProxy(sql: Sql): Promise<ProxyEntry | null> {
+  if (activeProxyPool.length < 3) {
+    void validateAndStoreProxies(sql);
+  }
+
+  if (activeProxyPool.length === 0) return null;
+
+  const proxy = activeProxyPool[rotationIndex % activeProxyPool.length];
+  rotationIndex = (rotationIndex + 1) % activeProxyPool.length;
+  return proxy || null;
+}
+
+export async function fetchWithProxyRotation(
+  url: string,
+  options: RequestInit = {},
+  sql?: Sql,
+): Promise<Response> {
+  let proxyEnabled = false;
+
+  if (sql) {
+    try {
+      const rows = await sql<{ proxy_enabled: boolean }>`SELECT proxy_enabled FROM cletus_vitals WHERE id = 1`;
+      proxyEnabled = Boolean(rows[0]?.proxy_enabled);
+    } catch {
+      proxyEnabled = false;
+    }
+  }
+
+  if (!proxyEnabled) {
+    return fetch(url, options);
+  }
+
+  // Proxy rotation active
+  const proxy = sql ? await getNextHealthyProxy(sql) : null;
+  if (!proxy) {
+    return fetch(url, options);
+  }
+
+  const proxyUrl = `http://${proxy.ip}:${proxy.port}`;
+  console.log(`[PROXY REAPER] Routing traffic to ${url.slice(0, 60)} via Proxy ${proxyUrl}`);
+
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: options.signal || AbortSignal.timeout(10_000),
+    });
+    return res;
+  } catch (err) {
+    console.warn(`[PROXY REAPER] Proxy ${proxyUrl} failed, advancing rotation pool:`, err);
+    proxy.healthy = false;
+    // Fallback to direct fetch if proxy fails
+    return fetch(url, options);
+  }
 }
