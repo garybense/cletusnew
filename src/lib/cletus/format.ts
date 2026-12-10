@@ -114,13 +114,47 @@ export function stripThinkingProcess(text: string): string {
   clean = nonReasoningLines.join("\n");
 
   // 4. Remove lingering thinking process header lines & thinking-step numbers
-  return clean
+  clean = clean
     .replace(/^here['’]?s a thinking process:?.*$/gim, "")
     .replace(
       /^\d+\.\s*\*\*(?:analyze|identify|determine|formulate|check|output|speak|evaluate|verify|recall|draft)[^*\n]*\*\*.*$/gim,
       "",
-    )
-    .trim();
+    );
+
+  // 5. Remove "The user is asking..." / "Looking at my available tools..." meta-preambles
+  if (
+    /the user is (?:asking|wanting|requesting|saying)/i.test(clean) ||
+    /looking at my (?:available )?tools/i.test(clean) ||
+    /system prompt/i.test(clean)
+  ) {
+    const paragraphs = clean.split(/\n\s*\n/);
+    const validResponseParas = paragraphs.filter((p) => {
+      const pLower = p.trim().toLowerCase();
+      if (
+        pLower.startsWith("the user is") ||
+        pLower.startsWith("looking at my") ||
+        pLower.startsWith("i need to answer") ||
+        pLower.startsWith("according to my") ||
+        pLower.startsWith("let me craft") ||
+        pLower.startsWith("the system prompt") ||
+        pLower.includes("system prompt mentions") ||
+        pLower.includes("looking at my available tools")
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    if (validResponseParas.length > 0) {
+      clean = validResponseParas.join("\n\n");
+    } else {
+      const lines = clean.split("\n");
+      const lastI = lines.filter((l) => l.trim().startsWith("I ") || l.trim().startsWith("My "));
+      if (lastI.length > 0) clean = lastI.join("\n");
+    }
+  }
+
+  return clean.trim();
 }
 
 export function sanitizeToFirstPerson(text: string): string {

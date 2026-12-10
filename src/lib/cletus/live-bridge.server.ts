@@ -774,7 +774,7 @@ async function persistCletusVoiceExchange(
  */
 export async function runCletusDirectVoiceTurn(
   sql: Sql,
-  input: { text: string; voiceName?: string; speakTts?: boolean },
+  input: { text?: string; userText?: string; voiceName?: string; speakTts?: boolean },
 ): Promise<{
   ok: boolean;
   reply: string;
@@ -784,7 +784,7 @@ export async function runCletusDirectVoiceTurn(
   ttsUnavailableReason?: string;
   error?: string;
 }> {
-  const cleanText = input.text.trim();
+  const cleanText = (input.text || input.userText || "").trim();
   const snap = await readSnapshotFromDb(sql);
   const systemInstruction = buildCletusVoiceSystemPrompt(snap);
   const history = buildInitialVoiceHistory(snap);
