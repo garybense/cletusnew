@@ -124,24 +124,31 @@ export function stripThinkingProcess(text: string): string {
 }
 
 export function sanitizeToFirstPerson(text: string): string {
-  if (!text) return text;
-  let out = text;
+  if (!text) return "";
+  let out = stripThinkingProcess(text);
 
-  // Replace 3rd person references to Cletus or agent names with 1st person
-  out = out.replace(/\bCletus will\b/gi, "I will");
-  out = out.replace(/\bCletus has\b/gi, "I have");
-  out = out.replace(/\bCletus is\b/gi, "I am");
-  out = out.replace(/\bCletus completed\b/gi, "I completed");
-  out = out.replace(/\bCletus executed\b/gi, "I executed");
-  out = out.replace(/\bCletus verified\b/gi, "I verified");
-  out = out.replace(/\bCletus recommends\b/gi, "I recommend");
+  // 1. Strip prefix tags (e.g. [Voice · Cletus], [Voice], Cletus:, SYS:, Orchestrator-Prime:)
+  out = out.replace(/^\[(?:Voice\s*·?\s*Cletus|Voice|System|SYS|Agent)\]\s*/gi, "");
+  out = out.replace(/^(?:Cletus|Orchestrator-Prime|Research-Specialist-01|Execution-Engineer-01|Verification-Auditor-01|Treasury-Governor-01|Systems-Worker-02):\s*/gi, "");
+
+  // 2. Replace 3rd-person phrasing with direct 1st-person
+  out = out.replace(/\bCletus\s+will\b/gi, "I will");
+  out = out.replace(/\bCletus\s+has\b/gi, "I have");
+  out = out.replace(/\bCletus\s+is\b/gi, "I am");
+  out = out.replace(/\bCletus\s+does\b/gi, "I do");
+  out = out.replace(/\bCletus\s+completed\b/gi, "I completed");
+  out = out.replace(/\bCletus\s+executed\b/gi, "I executed");
+  out = out.replace(/\bCletus\s+verified\b/gi, "I verified");
+  out = out.replace(/\bCletus\s+recommends\b/gi, "I recommend");
   out = out.replace(/\bThe agent completed\b/gi, "I completed");
   out = out.replace(/\bThe agent executed\b/gi, "I executed");
   out = out.replace(/\bThe agent verified\b/gi, "I verified");
   out = out.replace(/\bThe system has\b/gi, "I have");
   out = out.replace(/\bThe system completed\b/gi, "I completed");
+  out = out.replace(/\bThe user wants me to\b/gi, "You asked me to");
+  out = out.replace(/\bThe user wants Cletus to\b/gi, "You asked me to");
 
-  return out;
+  return out.trim();
 }
 
 export function cadenceMs(cadence: string): number {

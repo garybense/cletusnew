@@ -472,19 +472,27 @@ async function executeLiveToolCall(
 
   if (name === "recall_cletus_memory") {
     const snap = await readSnapshotFromDb(sql);
-    const q = String(args.query ?? "").trim().toLowerCase();
-    const memories = q
-      ? snap.domainMemories.filter(
-          (m) => m.title.toLowerCase().includes(q) || m.summary.toLowerCase().includes(q),
-        )
-      : snap.domainMemories;
+    const q = String(args.query ?? "").trim();
+    const { fuzzySearchDomainMemories } = await import("./fuzzy-memory-search");
+    const memories = fuzzySearchDomainMemories(snap.domainMemories, q);
+
+    // Also fuzzy search inbox operator messages
+    const queryTokens = q.toLowerCase().split(/\W+/).filter((t) => t.length > 2);
+    const matchingInbox = queryTokens.length > 0
+      ? snap.inbox.filter((m) => {
+          const contentLower = m.content.toLowerCase();
+          return queryTokens.some((token) => contentLower.includes(token));
+        }).slice(0, 3)
+      : [];
+
     return {
       response: {
         entelechy: snap.entelechy,
-        memories: memories.slice(0, 5).map((m) => ({ title: m.title, summary: m.summary.slice(0, 200) })),
+        memories: memories.slice(0, 5).map((m) => ({ title: m.title, summary: m.summary.slice(0, 300) })),
+        matchingOperatorMessages: matchingInbox.map((m) => ({ from: m.from, content: m.content.slice(0, 300) })),
         recentCycles: snap.cycles.slice(0, 3).map((c) => ({ agent: c.agentName, observe: c.phaseObserve })),
       },
-      summary: `${memories.length} memories matched`,
+      summary: `${memories.length} memories & ${matchingInbox.length} messages matched`,
       mutated: false,
     };
   }

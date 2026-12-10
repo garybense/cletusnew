@@ -921,8 +921,7 @@ export async function runCletusAgentTurn(
     await sql`
       UPDATE cletus_vitals
       SET turns = turns + 1,
-          credits_cents = GREATEST(0, credits_cents - ${computeCostCents}),
-          auto_loop = CASE WHEN ${pauseAutoLoop} THEN FALSE ELSE auto_loop END
+          credits_cents = GREATEST(0, credits_cents - ${computeCostCents})
       WHERE id = 1
     `;
 

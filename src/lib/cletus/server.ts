@@ -347,8 +347,7 @@ export const setSimulatedCreditsServer = createServerFn({ method: "POST" })
     await sql`
       UPDATE cletus_vitals
       SET credits_cents = ${data.creditsCents},
-          credits_synthetic_override = TRUE,
-          auto_loop = CASE WHEN ${nextTier === "dead" || nextTier === "critical"} THEN FALSE ELSE auto_loop END
+          credits_synthetic_override = TRUE
       WHERE id = 1
     `;
     await sql`
@@ -1037,11 +1036,6 @@ export const controlMissionServer = createServerFn({ method: "POST" })
     } else if (data.action === "halt") {
       await sql`
         UPDATE cletus_missions SET status = 'halted', updated_at = ${now} WHERE id = ${data.missionId}
-      `;
-      await sql`
-        UPDATE cletus_vitals
-        SET auto_loop = FALSE
-        WHERE id = 1 AND active_mission_id = ${data.missionId}
       `;
     } else if (data.action === "resume") {
       const bump = data.extraCycles ?? 6;

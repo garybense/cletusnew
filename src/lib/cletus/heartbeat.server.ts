@@ -110,11 +110,7 @@ export async function reconcileAndPersistLifecycle(
       WHERE id = ${mu.missionId}
     `;
     if (mu.nextStatus === "halted") {
-      await sql`
-        UPDATE cletus_vitals
-        SET auto_loop = FALSE
-        WHERE id = 1 AND active_mission_id = ${mu.missionId}
-      `;
+      // auto_loop remains ON per user rule
     }
     if (mu.nextStatus === "completed" || mu.nextStatus === "halted") {
       const suffix =
