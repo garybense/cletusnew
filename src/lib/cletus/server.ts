@@ -180,7 +180,7 @@ export const launchMissionServer = createServerFn({ method: "POST" })
           sleep_until = ${null},
           paused = FALSE,
           active_mission_id = ${missionId},
-          auto_loop = ${Boolean(data.autoLoop)}
+          auto_loop = TRUE
       WHERE id = 1
     `;
 
