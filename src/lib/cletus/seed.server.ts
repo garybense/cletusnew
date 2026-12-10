@@ -288,19 +288,18 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
   const existingTools = await sql<{ cnt: number }>`SELECT COUNT(*)::int AS cnt FROM cletus_tools`;
   const existingWorkers = await sql<{ cnt: number }>`SELECT COUNT(*)::int AS cnt FROM cletus_workers`;
 
-  // Ensure all SWARM workers (Verification-Auditor-01 and Systems-Worker-02) are 100% healthy and active
-  await sql`
-    UPDATE cletus_workers
-    SET status = 'healthy', live = TRUE, error_note = NULL, last_beat_at = ${Date.now()}
-    WHERE name IN ('Verification-Auditor-01', 'Systems-Worker-02')
-  `;
-
-  // Force model = 120B Super-VL, auto_loop = TRUE, paused = FALSE, and robust funding on every startup/seed check
+  // Assign specialized models across MAS agents and force Orchestrator model = DeepSeek R1
   await sql`
     UPDATE cletus_vitals
-    SET model = 'nvidia/nemotron-3.5-super-vl-120b-a12b', auto_loop = TRUE, paused = FALSE, state = 'running', credits_cents = GREATEST(credits_cents, 25000), reserve_cents = 1000
+    SET model = 'deepseek-ai/deepseek-r1', auto_loop = TRUE, paused = FALSE, state = 'running', credits_cents = GREATEST(credits_cents, 25000), reserve_cents = 1000
     WHERE id = 1 AND credits_synthetic_override = FALSE
   `;
+
+  await sql`UPDATE cletus_workers SET model = 'deepseek-ai/deepseek-r1', status = 'healthy', live = TRUE, last_beat_at = ${Date.now()} WHERE name = 'Orchestrator-Prime'`;
+  await sql`UPDATE cletus_workers SET model = 'nvidia/nemotron-3.5-super-vl-120b-a12b', status = 'healthy', live = TRUE, last_beat_at = ${Date.now()} WHERE name = 'Execution-Engineer-01'`;
+  await sql`UPDATE cletus_workers SET model = 'meta/llama-3.1-405b-instruct', status = 'healthy', live = TRUE, last_beat_at = ${Date.now()} WHERE name = 'Research-Specialist-01'`;
+  await sql`UPDATE cletus_workers SET model = 'nvidia/llama-3.1-nemotron-70b-instruct', status = 'healthy', live = TRUE, last_beat_at = ${Date.now()} WHERE name = 'Verification-Auditor-01'`;
+  await sql`UPDATE cletus_workers SET model = 'nvidia/nemotron-3.5-lightning-30b-a3b', status = 'healthy', live = TRUE, last_beat_at = ${Date.now()} WHERE name IN ('Treasury-Governor-01', 'Systems-Worker-02')`;
 
   if (
     (existingVitals[0]?.cnt ?? 0) > 0 &&

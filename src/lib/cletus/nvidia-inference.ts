@@ -11,7 +11,7 @@ export interface NvidiaModelOption {
   description: string;
 }
 
-export const NVIDIA_PRIMARY_MODEL: NvidiaChatModelId = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+export const NVIDIA_PRIMARY_MODEL: NvidiaChatModelId = "deepseek-ai/deepseek-r1";
 export const NVIDIA_FAST_MODEL: NvidiaChatModelId = "nvidia/nemotron-3.5-lightning-30b-a3b";
 export const NVIDIA_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b";
 export const NVIDIA_ASR_MODEL = "nvidia/parakeet-ctc-1.1b-asr";
