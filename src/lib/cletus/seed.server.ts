@@ -1161,10 +1161,10 @@ export async function ensureSeeded(sql: Sql): Promise<void> {
       // Seed high-value mental models
       const mentalModels = [
         {
-          id: "mem_model_sovereign_economy",
+          id: "mem_model_entelechy_primary_memory",
           domainId: "mas_rnd",
-          title: "Sovereign Local-First Memory Economy",
-          summary: "Cletus operates entirely on-device with zero reliance on fragile external MCP cloud servers. Memory retention is restricted strictly to verified economic outcomes, synthesized tools, and architectural milestones. Low-value chatter, raw transcripts, and test noise are strictly filtered out at the quality gate.",
+          title: "Entelechy Primary Memory & Cognitive Foundation",
+          summary: "Entelechy is the primary memory storage and cognitive foundation of Cletus MAS, connected directly to Entelechy MCP (https://entelechy-production-8045.up.railway.app/mcp) and Metacog MCP (https://metacognition.geraldelmerkern.workers.dev/mcp). Entelechy guides strategic vision, long-term memory distillation, and cognitive primitives across all multi-agent operations.",
         },
         {
           id: "mem_model_deterministic_guardrails",
