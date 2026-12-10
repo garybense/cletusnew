@@ -193,17 +193,6 @@ async function ensureDomainBuiltinTools(sql: Sql): Promise<void> {
       "System",
       0,
     ],
-    [
-      "tl_nvd_cves",
-      "query_nvd_cves",
-      "secops",
-      "builtin",
-      "Query live NIST NVD CVE 2.0 vulnerabilities and U.S. Treasury Fiscal Data daily debt ledger.",
-      { query: "string", maxResults: "number (1-8)" },
-      { endpoints: ["services.nvd.nist.gov", "api.fiscaldata.treasury.gov"], liveExternal: true },
-      "System",
-      0,
-    ],
   ];
 
   for (const [id, name, cat, kind, desc, schema, cfg, createdBy, uses] of domainTools) {
