@@ -425,6 +425,14 @@ export async function runHeartbeatSweep(
               SET confidence = ${nextConfidence}, recommendation = ${nextRec}
               WHERE id = 1
             `;
+
+            try {
+              const { runMetacognitiveReflection } = await import("./metacog-engine.server");
+              await runMetacognitiveReflection(sql, "Heartbeat Entelechy Reflection");
+            } catch (mErr) {
+              console.warn("[ENTELECHY REFLECT] Metacog reflection note:", mErr);
+            }
+
             summary = `Confidence ${nextConfidence.toFixed(2)} (${completedTasks}/${totalTasks} tasks verified, ${openWork} open work).`;
             break;
           }
