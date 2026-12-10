@@ -115,7 +115,7 @@ export function VoiceLivePanel() {
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [sendingDirect, setSendingDirect] = useState(false);
-  const [browserTtsEnabled, setBrowserTtsEnabled] = useState(true);
+  const [browserTtsEnabled, setBrowserTtsEnabled] = useState(false);
   const [ttsNotice, setTtsNotice] = useState<string | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveTextDraft, setLiveTextDraft] = useState("");

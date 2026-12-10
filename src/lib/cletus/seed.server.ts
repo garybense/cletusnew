@@ -177,7 +177,6 @@ async function ensureEvolutionSeeded(sql: Sql): Promise<void> {
 }
 
 async function ensureDomainBuiltinTools(sql: Sql): Promise<void> {
-  if (domainToolsSynced) return;
   const now = Date.now();
   const domainTools: Array<
     [string, string, string, ToolKind, string, JsonObject, JsonObject, string, number]
@@ -193,7 +192,37 @@ async function ensureDomainBuiltinTools(sql: Sql): Promise<void> {
       "System",
       0,
     ],
+    [
+      "tl_call_metacog",
+      "callMetacogMcpTool",
+      "metacog",
+      "builtin",
+      "Metacog MCP: Invoke any of the 18 metacognitive primitives directly against https://metacognition.geraldelmerkern.workers.dev/mcp.",
+      { toolName: "string", argsJson: "string" },
+      { endpoints: ["metacognition.geraldelmerkern.workers.dev"], liveExternal: true },
+      "System",
+      0,
+    ],
   ];
+
+  const metacogNames = [
+    "feel", "drugs", "become", "name", "ritual", "counterfactual",
+    "deconstruct", "synthesis", "fork", "measure", "tether", "soul",
+    "molt", "recall", "compass", "commune", "listen", "ping"
+  ];
+  for (const name of metacogNames) {
+    domainTools.push([
+      `tl_${name}`,
+      name,
+      "metacog",
+      "builtin",
+      `METACOG MCP Primitive '${name}': Invoke metacognitive state shift on https://metacognition.geraldelmerkern.workers.dev/mcp.`,
+      { target: "string", mode: "string" },
+      { endpoints: ["metacognition.geraldelmerkern.workers.dev"], liveExternal: true },
+      "System",
+      0,
+    ]);
+  }
 
   for (const [id, name, cat, kind, desc, schema, cfg, createdBy, uses] of domainTools) {
     await sql`

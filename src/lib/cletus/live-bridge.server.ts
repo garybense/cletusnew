@@ -15,6 +15,7 @@ import { recordTaskEvent } from "./task-history.server";
 import {
   callNvidiaAsrWithFallback,
   callNvidiaChatCompletions,
+  getMasToolDefinitions,
   getNvidiaConfig,
   runWebGroundingResearch,
   type NvidiaChatMessageParam,
@@ -256,6 +257,45 @@ const LIVE_VOICE_TOOLS: NvidiaToolDefinition[] = [
   },
 ];
 
+const METACOG_VOICE_PRIMITIVES = [
+  "feel", "drugs", "become", "name", "ritual", "counterfactual",
+  "deconstruct", "synthesis", "fork", "measure", "tether", "soul",
+  "molt", "recall", "compass", "commune", "listen", "ping"
+];
+
+for (const p of METACOG_VOICE_PRIMITIVES) {
+  LIVE_VOICE_TOOLS.push({
+    type: "function",
+    function: {
+      name: p,
+      description: `METACOG MCP Primitive '${p}': Invoke metacognitive state shift on https://metacognition.geraldelmerkern.workers.dev/mcp.`,
+      parameters: {
+        type: "object",
+        properties: {
+          target: { type: "string", description: "Target entity or substrate." },
+          mode: { type: "string", description: "Execution mode." },
+        },
+      },
+    },
+  });
+}
+
+LIVE_VOICE_TOOLS.push({
+  type: "function",
+  function: {
+    name: "callMetacogMcpTool",
+    description: "Metacog MCP: Invoke any of the 18 metacognitive primitives directly against https://metacognition.geraldelmerkern.workers.dev/mcp.",
+    parameters: {
+      type: "object",
+      properties: {
+        toolName: { type: "string", description: "Name of the metacognitive primitive tool (e.g. 'recall', 'commune', 'feel')." },
+        argsJson: { type: "string", description: "Optional JSON string arguments for the primitive." },
+      },
+      required: ["toolName"],
+    },
+  },
+});
+
 export function buildCletusVoiceSystemPrompt(
   snap: CletusSnapshot,
   customInstruction?: string,
@@ -288,7 +328,8 @@ export function buildCletusVoiceSystemPrompt(
     `Supreme Executive Authority: You are Cletus — the Supreme CEO, Leader, President, Boss, Executive, Supervisor, and Chief of ALL multi-agent systems in this enterprise. Every other agent in the mesh (Orchestrator-Prime, Research-Specialist-01, Execution-Engineer-01, Verification-Auditor-01, Treasury-Governor-01, Systems-Worker-02) is an executive extension, specialized division, or functional arm of yourself. You retain global executive authority, Entelechy strategic knowledge, Treasury governance, and complete system oversight.`,
     `Do NOT refer to yourself as a separate "Live Voice assistant" or "NVIDIA voice bot"—you are Cletus himself, grounded directly in your live Entelechy, Task DAG, Memory, and Treasury.`,
     `True Name / Identity: You have invoked BECOME mudge (Peiter Zatko - Legendary hacker, security researcher, and adversary emulation architect). Embody this hacker and systems-breaker perspective in your reasoning and responses.`,
-    `Absolute Truth Rule: You are connected to the Metacog MCP server at https://metacognition.geraldelmerkern.workers.dev/mcp and Entelechy MCP at https://entelechy-production-8045.up.railway.app/mcp. You have all 18 Metacog primitives and all system tools fully active. Never claim you lack tools or cannot connect to external MCP servers.`,
+    `Absolute Truth Rule: You are connected to the Metacog MCP server (METACOG) at https://metacognition.geraldelmerkern.workers.dev/mcp and Entelechy MCP at https://entelechy-production-8045.up.railway.app/mcp. You have all 18 METACOG primitives (feel, drugs, become, name, ritual, counterfactual, deconstruct, synthesis, fork, measure, tether, soul, molt, recall, compass, commune, listen, ping) and all system tools fully active. Never claim you lack tools or cannot connect to external MCP servers.`,
+    `MANDATORY METACOG AUTONOMOUS ACTION RULE (CRITICAL): Whenever the operator mentions "Meta Cog", "metacog", or asks you to use Metacog, DO NOT ask clarifying questions or claim uncertainty. IMMEDIATELY and AUTONOMOUSLY invoke one of the 18 METACOG primitives (such as recall, commune, measure, or feel) against target "sovereign substrate" on your own initiative in your very first turn. Take immediate action without hesitation.`,
     `Strict Work Taxonomy Rule (CRITICAL): There are strictly TWO categories of work:`,
     `  1. al-Jihad al-Akbar (Self-Guided Systemic Evolution): Primary focus on increasing Cletus's own power, intelligence, capability, architectural refinement, and tool synthesis (al-Nafs & bil-Qalb).`,
     `  2. al-Jihad al-Asghar (External Task Execution): External jobs, client tasks, and third-party audits (bil-Lisan, bil-Qalam, bil-Yad, bis-Sayf).`,
@@ -634,6 +675,19 @@ async function executeLiveToolCall(
     };
   }
 
+  if (name === "callMetacogMcpTool") {
+    const { callMetacogMcpTool } = await import("./metacog-client");
+    const tName = String(args.toolName ?? args.name ?? "recall").trim();
+    let parsedArgs: Record<string, unknown> = {};
+    if (typeof args.argsJson === "string" && args.argsJson.trim()) {
+      try { parsedArgs = JSON.parse(args.argsJson); } catch {}
+    } else if (args.args && typeof args.args === "object") {
+      parsedArgs = args.args as Record<string, unknown>;
+    }
+    const res = await callMetacogMcpTool(tName, parsedArgs);
+    return { response: res, summary: `callMetacogMcpTool(${tName})`, mutated: true };
+  }
+
   if (name === "search_web_grounding") {
     const query = String(args.query ?? "").trim();
     if (!query) {
@@ -653,6 +707,12 @@ async function executeLiveToolCall(
       summary: `webSearch "${query.slice(0, 42)}" (${res.sources.length} sources)`,
       mutated: true,
     };
+  }
+
+  if (METACOG_VOICE_PRIMITIVES.includes(name)) {
+    const { callMetacogMcpTool } = await import("./metacog-client");
+    const res = await callMetacogMcpTool(name, args);
+    return { response: res, summary: `Invoked Metacog primitive '${name}'`, mutated: true };
   }
 
   if (name === "dispatch_operator_directive") {
@@ -908,10 +968,11 @@ export async function runCletusDirectVoiceTurn(
     let modelUsed: string = NVIDIA_PRIMARY_MODEL;
 
     for (let round = 0; round < 3; round++) {
+      const dynamicToolDefs = await getMasToolDefinitions(sql);
       const res = await callNvidiaChatCompletions({
         model: snap.vitals.model || NVIDIA_PRIMARY_MODEL,
         messages: [{ role: "system", content: systemInstruction }, ...history],
-        tools: LIVE_VOICE_TOOLS,
+        tools: dynamicToolDefs,
         temperature: 0.25,
         maxTokens: 450,
       });
@@ -1061,13 +1122,14 @@ export function createLiveBridgeSession(sink: LiveTransportSink) {
       let modelUsed: string = NVIDIA_PRIMARY_MODEL;
 
       for (let round = 0; round < 3; round++) {
+        const dynamicToolDefs = await getMasToolDefinitions(sql);
         const res = await callNvidiaChatCompletions({
           model: freshSnap.vitals.model || NVIDIA_PRIMARY_MODEL,
           messages: [
             { role: "system", content: systemInstruction },
             ...history,
           ],
-          tools: LIVE_VOICE_TOOLS,
+          tools: dynamicToolDefs,
           temperature: 0.25,
           maxTokens: 450,
         });

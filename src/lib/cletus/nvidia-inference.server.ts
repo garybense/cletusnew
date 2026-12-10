@@ -17,6 +17,7 @@ import {
   callNvidiaAsrWithFallback,
   callNvidiaChatCompletions,
   executeMasTool,
+  getMasToolDefinitions,
   getNvidiaConfig,
   MAS_TOOL_DEFINITIONS,
   runMapsGroundingResearch,
@@ -149,10 +150,11 @@ export async function sendNvidiaChatTurn(
       let rounds = 0;
       while (rounds < 5) {
         rounds++;
+        const dynamicToolDefs = await getMasToolDefinitions(sql);
         const completion = await callNvidiaChatCompletions({
           model: effectiveModel,
           messages,
-          tools: MAS_TOOL_DEFINITIONS,
+          tools: dynamicToolDefs,
         });
 
         if (completion.toolCalls.length === 0) {
