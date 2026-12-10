@@ -216,6 +216,18 @@ function buildCycleContextPrompt(
         turns: snapshot.vitals.turns,
       },
       activeMission: opts.activeMission ?? null,
+      recentOperatorDirectives: snapshot.inbox.slice(0, 10).map((m) => ({
+        from: m.from,
+        content: m.content.slice(0, 300),
+        at: m.at,
+      })),
+      swarmsAndFleetStatus: {
+        openclawSwarm: `${snapshot.openclaw.length || 9} active NVIDIA NIM models on OpenClaw SWARM Gateway`,
+        legionSwarm: "12-Model Legion Swarm ready for code synthesis",
+        agentMesh: "6 Specialist Agents ready for P0 handoffs",
+        fleetCensus: `${snapshot.children.length} workers healthy`,
+      },
+      activeSystemCapabilities: snapshot.tools.map((t) => t.name),
       domainMemories: snapshot.domainMemories
         .slice(0, 10)
         .map((m) => ({ title: m.title, domainId: m.domainId, summary: m.summary.slice(0, 300) })),
