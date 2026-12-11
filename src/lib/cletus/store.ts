@@ -804,7 +804,12 @@ export const useCletusStore = create<CletusStore>((set, get) => ({
   },
 
   resolveHitlEscalation: async (input) => {
-    set({ loading: true, turnError: null });
+    const current = get().hitlEscalations || [];
+    set({
+      hitlEscalations: current.filter((e) => e.id !== input.escalationId),
+      loading: true,
+      turnError: null,
+    });
     try {
       const res = await resolveHitlEscalationServer({ data: input });
       if (res.ok) {
@@ -812,8 +817,10 @@ export const useCletusStore = create<CletusStore>((set, get) => ({
         void get().fetchHitlEscalations();
         return { ok: true };
       }
+      void get().fetchHitlEscalations();
       return { ok: false, error: res.message || "Failed to resolve HITL escalation." };
     } catch (err) {
+      void get().fetchHitlEscalations();
       return { ok: false, error: errorMessage(err) };
     } finally {
       set({ loading: false });
