@@ -10,7 +10,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserCheck,
-  PlusCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -23,7 +22,6 @@ export function HitlEscalationPanel() {
   const [activeInputId, setActiveInputId] = useState<string | null>(null);
   const [inputText, setInputText] = useState("");
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const [creatingTest, setCreatingTest] = useState(false);
 
   useEffect(() => {
     void fetchHitlEscalations();
@@ -59,25 +57,7 @@ export function HitlEscalationPanel() {
     }
   };
 
-  const createTestHitlEscalation = useCletusStore((s) => s.createTestHitlEscalation);
-
-  const handleCreateTestEscalation = async () => {
-    setCreatingTest(true);
-    try {
-      const res = await createTestHitlEscalation();
-      if (res.ok) {
-        toast.success("Created simulated HITL Bottleneck Escalation.");
-      } else {
-        toast.error(res.error || "Failed to create test escalation.");
-      }
-    } catch (err: any) {
-      toast.error(`Failed to create test escalation: ${err.message}`);
-    } finally {
-      setCreatingTest(false);
-    }
-  };
-
-  // Compact nominal banner when 0 bottlenecks are active
+  // Compact nominal banner when 0 real bottlenecks are active
   if (!hitlEscalations || hitlEscalations.length === 0) {
     return (
       <section className="rounded-lg border border-ok/40 bg-ok/5 p-2.5 font-mono shadow-sm">
@@ -88,30 +68,18 @@ export function HitlEscalationPanel() {
               Human-in-the-Loop (HITL) Status:
             </span>
             <span className="text-ok font-medium">
-              0 Active Bottlenecks · Agent Mesh Nominal
+              0 Active Bottlenecks · All Agent Mesh Systems Nominal
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={creatingTest}
-              onClick={() => void handleCreateTestEscalation()}
-              className="h-6 px-2 text-[10px]"
-            >
-              <PlusCircle className="size-3 mr-1 text-primary" /> Test HITL Escalation
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => void fetchHitlEscalations()}
-              className="h-6 px-1.5 text-[10px]"
-            >
-              <RefreshCw className="size-3" />
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void fetchHitlEscalations()}
+            className="h-6 px-1.5 text-[10px]"
+          >
+            <RefreshCw className="size-3 mr-1" /> Sync
+          </Button>
         </div>
       </section>
     );

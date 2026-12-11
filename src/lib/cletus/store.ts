@@ -12,7 +12,6 @@ import {
   pingWorkerServer,
   reorderTasksServer,
   runAgentTurnServer,
-  createTestHitlEscalationServer,
   getPendingHitlEscalationsServer,
   resolveHitlEscalationServer,
   runEvolutionStepServer,
@@ -280,7 +279,6 @@ export interface CletusStore extends CletusSnapshot {
     note?: string;
     overrideInputText?: string;
   }) => Promise<{ ok: boolean; error?: string }>;
-  createTestHitlEscalation: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 function errorMessage(err: unknown): string {
@@ -821,23 +819,6 @@ export const useCletusStore = create<CletusStore>((set, get) => ({
       return { ok: false, error: res.message || "Failed to resolve HITL escalation." };
     } catch (err) {
       void get().fetchHitlEscalations();
-      return { ok: false, error: errorMessage(err) };
-    } finally {
-      set({ loading: false });
-    }
-  },
-
-  createTestHitlEscalation: async () => {
-    set({ loading: true, turnError: null });
-    try {
-      const res = await createTestHitlEscalationServer();
-      if (res.ok) {
-        if (res.snapshot) get().applySnapshot(res.snapshot);
-        void get().fetchHitlEscalations();
-        return { ok: true };
-      }
-      return { ok: false, error: "Failed to create test escalation." };
-    } catch (err) {
       return { ok: false, error: errorMessage(err) };
     } finally {
       set({ loading: false });
