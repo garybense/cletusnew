@@ -449,9 +449,19 @@ async function transcribePcm16ViaParakeet(pcmBuffer: Buffer): Promise<string> {
 }
 
 async function synthesizeMagpieTts(
-  text: string,
+  rawText: string,
   magpieVoice: string,
 ): Promise<{ pcmBase64: string; sampleRate: number }> {
+  const text = rawText
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/\[TOOL:[\s\S]*?\]/gi, "")
+    .slice(0, 800)
+    .trim();
+
+  if (!text) {
+    throw new Error("No spoken text remaining for TTS synthesis.");
+  }
+
   const { apiKey, baseUrl } = getNvidiaConfig();
   const ttsTarget = resolveNvidiaTtsEndpoint(baseUrl, process.env.NVIDIA_TTS_URL);
   const candidateKeys = Array.from(
