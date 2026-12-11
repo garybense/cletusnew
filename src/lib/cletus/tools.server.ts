@@ -351,7 +351,7 @@ export async function callNvidiaChatCompletions(params: {
             model,
             messages: params.messages,
             temperature: params.temperature ?? 0.2,
-            max_tokens: params.maxTokens ?? 1800,
+            max_tokens: params.maxTokens ?? 4096,
             stream: false,
             chat_template_kwargs: { enable_thinking: false },
           };
