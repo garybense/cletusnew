@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { AgentBusPanel } from "./agent-bus-panel";
 import { DecreeBar } from "./decree-bar";
 import { DialoguePanel } from "./dialogue-panel";
+import { HitlEscalationPanel } from "./hitl-escalation-panel";
 import { LogsPanel } from "./logs-panel";
 import { NvidiaChatPanel } from "./nvidia-chat-panel";
 import { PolicySpendPanel } from "./policy-spend-panel";
@@ -395,6 +396,11 @@ function MissionWorkspace({
             </div>
           </div>
         </header>
+
+        {/* Human-in-the-Loop Bottleneck Escalation Banner */}
+        <div className="mx-auto max-w-[1800px] w-full px-3 pt-2">
+          <HitlEscalationPanel />
+        </div>
 
         {/* Mission Command Strip */}
         <DecreeBar />

@@ -969,6 +969,57 @@ export const runHeartbeatSweepServer = createServerFn({ method: "POST" })
     },
   );
 
+export const getPendingHitlEscalationsServer = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const { getSql } = await import("@/lib/db");
+    const { getPendingHitlEscalations } = await import("./hitl.server");
+    const sql = await getSql();
+    const escalations = await getPendingHitlEscalations(sql);
+    return { ok: true, escalations };
+  });
+
+const resolveHitlSchema = z.object({
+  escalationId: z.string(),
+  action: z.enum(["resume_task", "override_args", "skip_task", "provide_input"]),
+  note: z.string().optional(),
+  overrideInputText: z.string().optional(),
+});
+
+export const resolveHitlEscalationServer = createServerFn({ method: "POST" })
+  .validator((input: unknown) => resolveHitlSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { getSql } = await import("@/lib/db");
+    const { resolveHitlEscalation } = await import("./hitl.server");
+    const { readSnapshotFromDb } = await import("./seed.server");
+    const sql = await getSql();
+    const res = await resolveHitlEscalation(sql, {
+      escalationId: data.escalationId,
+      action: data.action,
+      note: data.note,
+      overrideInputText: data.overrideInputText,
+    });
+    return { ok: res.ok, message: res.message, snapshot: await readSnapshotFromDb(sql) };
+  });
+
+export const createTestHitlEscalationServer = createServerFn({ method: "POST" })
+  .handler(async () => {
+    const { getSql } = await import("@/lib/db");
+    const { escalateTaskBottleneck } = await import("./hitl.server");
+    const { readSnapshotFromDb } = await import("./seed.server");
+    const sql = await getSql();
+    await escalateTaskBottleneck(sql, {
+      taskId: "tsk_bounty_01",
+      missionId: "msn_core_01",
+      actorName: "Execution-Engineer-01",
+      severity: "high",
+      category: "task_stoppage",
+      summary: "Simulated Operator Bottleneck: Waiting for human intervention review.",
+      blockerDetail: "HTTP 401 Authorization or API credential input required from operator.",
+      suggestedActions: ["provide_input", "resume_task", "skip_task"],
+    });
+    return { ok: true, snapshot: await readSnapshotFromDb(sql) };
+  });
+
 const missionControlSchema = z.object({
   missionId: z.string().min(1),
   action: z.enum(["complete", "halt", "resume"]),

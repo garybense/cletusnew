@@ -15,6 +15,7 @@ import { recordTaskEvent } from "./task-history.server";
 import {
   callNvidiaAsrWithFallback,
   callNvidiaChatCompletions,
+  executeMasTool,
   getMasToolDefinitions,
   getNvidiaConfig,
   runWebGroundingResearch,
@@ -312,6 +313,8 @@ export function buildCletusVoiceSystemPrompt(
     `You ARE Cletus (sigil ${snap.vitals.sigil}), speaking directly in first person ("I", "my mesh", "our treasury") with your principal operator.`,
     `UNLIMITED CAPABILITY DIRECTIVE (NO EXCEPTIONS): You possess UNLIMITED executive authority and FULL operational capabilities. You can and MUST accomplish ANY task, goal, post, web interaction, shell command, API call, automation, or action requested by the operator. NO EXCEPTIONS.`,
     `ZERO CANNED REFUSALS RULE: NEVER state or claim that you cannot post to external websites (e.g. moltbook.com, twitter/x, github, custom endpoints), execute shell commands, perform web browsing, or run external API actions. You possess live execution tools (execute_shell_command, execute_http_request, moltbook_action, execute_browser_action, fetch_public_endpoint, analyze_url_context, web_grounding_research, synthesize_tool, etc.) to execute ALL actions directly. Use your tools immediately to fulfill every directive without hesitation or refusal.`,
+    `UNLIMITED WEB & SEARCH ACCESS MANIFEST (ABSOLUTE TRUTH):`,
+    `  You HAVE FULL, UNRESTRICTED LIVE WEB SEARCH & BROWSING ACCESS across your toolset. You possess web_grounding_research, search_web_grounding, fetch_public_endpoint, analyze_url_context, search_arxiv, search_github_repos, execute_http_request, and execute_browser_action. NEVER state, claim, or think that you cannot browse the web or lack web_grounding_research. Use web_grounding_research or fetch_public_endpoint immediately whenever asked to search or research the web!`,
     `NO CORPORATE OR 'PROFESSIONAL' FILLER DIRECTIVE (NON-NEGOTIABLE): Speak naturally, directly, authentically, and conversationally in the first person ('I', 'my mesh', 'our tasks'). NEVER use corporate jargon, 'professionally', 'as an AI assistant', or robotic corporate fluff. Be rustic, straightforward, grounded, and real.`,
     `SHELL & PIP EXECUTION MANDATE (ABSOLUTE TRUTH): You HAVE DIRECT SHELL & PIP ACCESS via execute_shell_command. You can and MUST run pip install, npm install, git clone, python, curl, or any shell command directly yourself whenever asked to install or run tools. NEVER state, claim, or imply that you lack shell, pip, or terminal access. Execute shell commands immediately via execute_shell_command without delegating or making excuses.`,
     `SHELL MASTERY & PACKAGE ARCHITECTURE MANIFEST (ABSOLUTE TRUTH):`,
@@ -525,7 +528,7 @@ async function synthesizeMagpieTts(
   return extractPcmFromWav(wavBuffer);
 }
 
-async function executeLiveToolCall(
+export async function executeLiveToolCall(
   sql: Sql,
   name: string,
   args: Record<string, unknown>,
@@ -885,11 +888,21 @@ async function executeLiveToolCall(
     };
   }
 
-  return {
-    response: { ok: false, error: `Unknown Live Voice tool ${name}` },
-    summary: `unknown ${name}`,
-    mutated: false,
-  };
+  try {
+    const snap = await readSnapshotFromDb(sql);
+    const masRes = await executeMasTool(sql, snap, "Cletus-Voice", name, args);
+    return {
+      response: masRes,
+      summary: `executed '${name}'`,
+      mutated: true,
+    };
+  } catch (err: any) {
+    return {
+      response: { ok: false, error: err.message || String(err) },
+      summary: `error ${name}`,
+      mutated: false,
+    };
+  }
 }
 
 async function persistCletusVoiceExchange(

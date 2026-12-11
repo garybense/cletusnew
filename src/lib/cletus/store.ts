@@ -12,6 +12,9 @@ import {
   pingWorkerServer,
   reorderTasksServer,
   runAgentTurnServer,
+  createTestHitlEscalationServer,
+  getPendingHitlEscalationsServer,
+  resolveHitlEscalationServer,
   runEvolutionStepServer,
   runHeartbeatSweepServer,
   sendAgentMessageServer,
@@ -27,6 +30,7 @@ import {
   toggleSleepServer,
   updateTaskServer,
 } from "./server";
+import type { HitlEscalation } from "./hitl.server";
 import { canTransitionTaskStatus } from "./mas-engine";
 import { applyOptimisticTaskUpdate, applyTaskOrder } from "./task-order";
 import type {
@@ -268,6 +272,15 @@ export interface CletusStore extends CletusSnapshot {
   toggleSkill: (name: string) => Promise<void>;
   pingWorker: (workerId: string) => Promise<void>;
   activateDomainPack: (domainId: DomainId, customFocus?: string) => Promise<{ ok: boolean; error?: string }>;
+  hitlEscalations: HitlEscalation[];
+  fetchHitlEscalations: () => Promise<void>;
+  resolveHitlEscalation: (input: {
+    escalationId: string;
+    action: "resume_task" | "override_args" | "skip_task" | "provide_input";
+    note?: string;
+    overrideInputText?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  createTestHitlEscalation: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 function errorMessage(err: unknown): string {
@@ -276,6 +289,7 @@ function errorMessage(err: unknown): string {
 
 export const useCletusStore = create<CletusStore>((set, get) => ({
   ...INITIAL_SNAPSHOT,
+  hitlEscalations: [],
   now: SEED_NOW,
   hydrated: false,
   loading: false,
@@ -775,6 +789,49 @@ export const useCletusStore = create<CletusStore>((set, get) => ({
       const msg = errorMessage(err);
       set({ turnError: `Failed to activate domain pack: ${msg}` });
       return { ok: false, error: msg };
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  fetchHitlEscalations: async () => {
+    try {
+      const res = await getPendingHitlEscalationsServer();
+      if (res.ok && Array.isArray(res.escalations)) {
+        set({ hitlEscalations: res.escalations });
+      }
+    } catch {}
+  },
+
+  resolveHitlEscalation: async (input) => {
+    set({ loading: true, turnError: null });
+    try {
+      const res = await resolveHitlEscalationServer({ data: input });
+      if (res.ok) {
+        if (res.snapshot) get().applySnapshot(res.snapshot);
+        void get().fetchHitlEscalations();
+        return { ok: true };
+      }
+      return { ok: false, error: res.message || "Failed to resolve HITL escalation." };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  createTestHitlEscalation: async () => {
+    set({ loading: true, turnError: null });
+    try {
+      const res = await createTestHitlEscalationServer();
+      if (res.ok) {
+        if (res.snapshot) get().applySnapshot(res.snapshot);
+        void get().fetchHitlEscalations();
+        return { ok: true };
+      }
+      return { ok: false, error: "Failed to create test escalation." };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
     } finally {
       set({ loading: false });
     }
