@@ -20,6 +20,7 @@ import {
   resolveNvidiaAsrEndpoint,
 } from "./nvidia-inference";
 import { evaluateToolPolicy } from "./policy.server";
+import { readSnapshotFromDb } from "./seed.server";
 import { recordTaskEvent } from "./task-history.server";
 import type {
   CletusSnapshot,
@@ -1607,6 +1608,11 @@ export async function invokeRegisteredTool(
       String(args.query ?? "semiconductor supply chain"),
       Number(args.maxResults ?? 4),
     );
+  }
+
+  if (tool.kind === "builtin" || (tool.kind as string) === "system") {
+    const snap = await readSnapshotFromDb(sql);
+    return await _executeMasToolInternal(sql, snap, "System", tool.name, args);
   }
 
   return { ok: false, error: `Tool ${tool.name} (${tool.kind}) requires agent context.` };
