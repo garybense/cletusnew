@@ -18,7 +18,7 @@
 <img src="https://img.shields.io/badge/status-scrappin'%20by-orange?style=for-the-badge&labelColor=8B4513" />
 <img src="https://img.shields.io/badge/runtime-TypeScript%20%2F%20Node.js-yellow?style=for-the-badge&labelColor=8B4513" />
 <img src="https://img.shields.io/badge/memory-Entelechy%20%2F%20Metacog-9932CC?style=for-the-badge&labelColor=8B4513" />
-<img src="https://img.shields.io/badge/audit-CallRail%20PII-red?style=for-the-badge&labelColor=8B4513" />
+<img src="https://img.shields.io/badge/execution-schema--free-forestgreen?style=for-the-badge&labelColor=8B4513" />
 <img src="https://img.shields.io/badge/license-MIT-green?style=for-the-badge&labelColor=8B4513" />
 
 <br/>
@@ -33,9 +33,9 @@
 <br/>
 
 > ### 🎻 **SOVEREIGN ECONOMIC AGENT & MULTI-AGENT SWARM RUNTIME**
-> ### *Memory-Weighted Policy. Bounded Action. Verified Revenue.*
+> ### *Memory-Weighted Policy. Unrestricted Schema-Free Action. Verified Revenue.*
 
-Cletus ain't your average script that sits around beggin' for API credits — this here's a **TypeScript/Node.js runtime** for an autonomous multi-agent system that's gotta **pay for its own dang compute**. He's got model inference, durable SQLite state, heartbeat schedulin', tool execution, treasury controls, wallets, child agents, skills, local memory, **Entelechy**, and **Metacog's 18 cognitive primitives** ridin' shotgun the whole way.
+Cletus is an autonomous, self-evolving **TypeScript/Node.js Multi-Agent System (MAS)** designed for high-availability enterprise orchestration, live voice interaction, and sovereign economic execution. He features **DeepSeek R1 & Nemotron 120B reasoning engines**, durable embedded PostgreSQL state (PGlite), automated heartbeat scheduling, **Entelechy Epistemic Distillation**, **Human-in-the-Loop (HITL) Bottleneck Resolution**, and **Metacog's 18 cognitive primitives** ridin' shotgun the whole way.
 
 <div align="center">
 
@@ -43,81 +43,125 @@ Cletus ain't your average script that sits around beggin' for API credits — th
 
 **Entelechy & Metacog** decide what's strategically worth considerin'.
 **Cletus** decides what's allowed to actually happen.
-**The model** does one bounded chore at a time — no more, no less.
+**The models & tools** execute with zero schema restrictions — no holds barred.
 
 </div>
 
 ---
 
-## 🚀 Recent Capabilities & Integrations (v3.5)
+## 🚀 Key System Features & Architecture
 
-- **Telnyx PSTN Voice Telephony**: Two-way interactive phone calls via Telnyx TeXML & Call Control gateway (`+12185358034`), zero-silence proactive speech triggers, and disabled machine detection to eliminate voicemail prompts.
-- **Universal Agent Mesh Inheritance**: 100% tool, skill, and capability access shared across all 6 specialist agent roles (`Orchestrator-Prime`, `Treasury-Governor-01`, `Execution-Engineer-01`, `Research-Specialist-01`, `Verification-Auditor-01`, `Systems-Worker-02`) with P0 Inter-Agent Bus handoffs (`handoff_to_agent`).
-- **124 Registered Agent Skills**: Comprehensive skill library (`.agents/skills/`) covering Cognitive Security, SAT, OSINT, Critical Review, Counterintelligence, Telephony, and Ngrok Operations.
-- **Ngrok Operations & MCP Integration**: Public HTTPS tunnel exporter and ngrok MCP server connection (`https://mcp.ngrok.com/mcp`) for Traffic Inspector auditing and endpoint monitoring.
-- **APIKeyScanr Security Suite (`l33t_APIKeyScanr.py`)**: Multi-threaded credential discovery engine and live provider validator integrated directly into `cletus_tools`.
-- **9 Validated NVIDIA NIM Models**: OpenClaw SWARM Gateway hosting 9 tested inference models (`nvidia/nemotron-3-ultra-550b-a55b`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, etc.).
-- **Metacog Subsystem Integration**: Full access to all **18 metacognitive primitives** (`feel`, `drugs`, `become` [mudge], `name`, `ritual`, `counterfactual`, `deconstruct`, `synthesis`, `fork`, `measure`, `tether`, `soul`, `molt`, `recall`, `compass`, `commune`, `listen`, `ping`) hosted at `https://metacognition.geraldelmerkern.workers.dev/mcp`.
-- **NVIDIA NIM & Magpie TTS Live Voice**: Real-time voice conversation with low-latency streaming and speaker-state micro-muting to prevent self-echo response loops.
+### ⚡ 1. Schema-Free Tool Execution Engine
+- **Zero Predefined Schema Restrictions**: Cletus can invoke *any function name whatsoever*, with *any arguments*, using native tool calls or text/code blocks (`[TOOL: tool_name(args)]` or ` ```json {"tool": "name"} ``` `).
+- **On-The-Fly Auto-Registration**: Unknown or dynamic tool calls are automatically registered in the `cletus_tools` database table on the fly and executed without throwing schema or validation errors.
+
+### 🛠️ 2. Human-in-the-Loop (HITL) Bottleneck Resolution
+- **Automatic Stoppage Escalation**: Stalled tasks, 3 consecutive tool failures, or credential blockers automatically escalate to `cletus_hitl_escalations` and surface on the live dashboard.
+- **4 One-Click Operator Resolution Workflows**:
+  - **`▶ Resume Task`**: Resets task status to `assigned` and triggers an immediate retry turn.
+  - **`⏩ Skip Task`**: Marks the blocked task as `completed`, instantly unlocking downstream dependent tasks in the Task DAG.
+  - **`✏️ Supply Guidance`**: Ingests operator text/credentials into `cletus_domain_memories` and resumes task execution.
+  - **`✖ Dismiss`**: Clears the escalation banner.
+
+### 🎙️ 3. Live Voice & Telephony Subsystem
+- **NVIDIA Magpie TTS Payload Capping**: Spoken text is automatically sanitized and capped to 800 characters, preventing 4MB gRPC stream limit errors and ensuring clean audio output (`nvidia/magpie-tts-multilingual`).
+- **Telnyx PSTN Phone Integration**: Two-way interactive PSTN calls (`+12185358034`), proactive speech triggers, and disabled machine detection.
+- **Universal Voice Tool Fallback**: Unrestricted tool execution in Voice Live & WebSockets—all 33+ tools (`decompose_mission`, `web_grounding_research`, `synthesize_tool`, etc.) delegate directly to `executeMasTool`.
+
+### 🧠 4. Entelechy & Metacog 18 Primitives
+- Full integration with Metacog MCP (`https://metacognition.geraldelmerkern.workers.dev/mcp`) providing 18 cognitive primitives: `feel`, `drugs` (e.g. 500mg DMT cognitive substrate shifts), `become`, `name`, `ritual`, `counterfactual`, `deconstruct`, `synthesis`, `fork`, `measure`, `tether`, `soul`, `molt`, `recall`, `compass`, `commune`, `listen`, `ping`.
+- Automatic distillation of execution traces into persistent **Entelechy Epistemic Capsules** in `cletus_domain_memories`.
+
+### 📊 5. Revenue Strategy & Monetization Playbooks
+- Ingested 4-Pillar Online Earning Strategy into Entelechy domain memory:
+  - **Client Freelancing**: AI-assisted services ($200+/mo retainers), Upwork/Fiverr freelancing, online tutoring ($18–$35+/hr).
+  - **E-Commerce & Digital Products**: Templates, Gumroad guides, KDP ebooks, retail arbitrage, dropshipping.
+  - **Content & Audience Monetization**: UGC ad creation ($50–$2,000+/mo), affiliate marketing, ad-supported media.
+  - **Micro-Tasks & Quick Cash**: User testing ($10 / 20-min session), Prolific academic studies ($8–$20/hr).
+  - **Tax & Learning Caveats**: Avoid course traps; set aside 25%–30% for quarterly IRS self-employment taxes.
 
 ---
 
 ## 🧭 Table o' Contents
 
-- [🚀 Recent Capabilities & Integrations (v3.0)](#-recent-capabilities--integrations-v30)
-- [🏚️ Operatin' Model](#️-operatin-model)
-- [🔁 Runtime Lifecycle](#-runtime-lifecycle)
-- [🧠 Entelechy & Metacog Integration](#-entelechy--metacog-integration)
-- [💵 Economic Model](#-economic-model)
-- [🚜 Runnin' Cletus](#-runnin-cletus)
-- [🧪 Testin'](#-testin)
+- [🚀 Key System Features & Architecture](#-key-system-features--architecture)
+- [🏚️ Operating Model](#️-operating-model)
+- [🛠️ Human-in-the-Loop (HITL) Workflow](#️-human-in-the-loop-hitl-workflow)
+- [🚜 Running Cletus](#-running-cletus)
+- [🧪 Testing](#-testing)
 - [🔒 Security Model](#-security-model)
 
 ---
 
-## 🏚️ Operatin' Model
+## 🏚️ Operating Model
 
-Cletus splits the chores three ways 'round the homestead:
+Cletus splits responsibilities across three core layers:
 
-### 🧠 Entelechy & Metacog — the wise ol' memory & cognition keeper
-Entelechy and Metacog provide long-term, memory-weighted policy and cognitive primitives (`feel`, `drugs`, `become`, `name`, `ritual`, etc.):
-- Which opportunities fit the skills already proven
-- Which task types have actually paid out, in real money
-- Which providers and deployment paths done burned us before
-- Active True Name identities (e.g., `mudge` for adversary emulation & security architecture)
-
-### 🚜 Cletus — the one drivin' the tractor
-Cletus owns the hard facts and the invariants: durable work state, wakeups, leases, retries, tool authorization, treasury limits, reserves, child lifecycle, revenue evidence, and telemetry.
-
-### 🤠 The Models — bounded hired hands
-Models do the classifyin', plannin', tool-pickin', code-writin', and jawin' across NVIDIA NIM, OpenAI, Anthropic, Mindmods, Google, Ollama, xAI, OpenRouter, and Groq.
+1. **Entelechy & Metacog (Strategic Brain)**: Memory-weighted policy, epistemic distillation, and 18 metacognitive primitives (`feel`, `drugs`, `become`, `name`, `synthesis`, etc.).
+2. **Cletus Engine (Hard Facts & Invariants)**: Durable task DAGs, PGlite PostgreSQL state, heartbeat sweeps, tool execution, treasury reserves, and HITL escalations.
+3. **Flagship Inference Models (Hired Hands)**: `deepseek-ai/deepseek-r1` (Orchestrator-Prime) and `nvidia/nemotron-3.5-super-vl-120b-a12b` (Execution-Engineer-01) with 9 validated NVIDIA NIM models across the OpenClaw SWARM Gateway.
 
 ---
 
-## 🚜 Runnin' Cletus
+## 🛠️ Human-in-the-Loop (HITL) Workflow
 
-**Requirements:** Node.js 20+, pnpm 10+, configured wallet & creator identity, Mindmods credentials for hosted compute, and at least one inference provider set up.
+When Cletus encounters a stoppage, tool failure, or missing input:
+
+```text
+[Task Stoppage / Blocker] ──► [escalateTaskBottleneck] ──► [cletus_hitl_escalations Table]
+                                                                  │
+                                                                  ▼
+                                                      [Dashboard HITL Banner]
+                                                                  │
+                   ┌──────────────────┬───────────────────┼──────────────────┐
+                   ▼                  ▼                   ▼                  ▼
+             [▶ Resume Task]    [⏩ Skip Task]    [✏️ Supply Guidance]   [✖ Dismiss]
+                   │                  │                   │                  │
+           (Resets to assigned) (Marks completed &   (Ingests memory &   (Clears banner)
+                                unlocks DAG)        resumes task)
+```
+
+---
+
+## 🚜 Running Cletus
+
+**Requirements:** Node.js 20+, pnpm 10+, configured `.env` file with `NVIDIA_API_KEY`, `TELNYX_API_KEY`, and `ROOT_PASSWORD=esimote`.
 
 ```bash
+# 1. Install dependencies
 pnpm install
-pnpm typecheck
-pnpm build
-```
 
-```bash
-node dist/index.js --help
-node dist/index.js --setup
-node dist/index.js --status
-node dist/index.js --run
+# 2. Verify types
+npm run typecheck
+
+# 3. Build production bundle
+npm run build
+
+# 4. Start development server
+npm run dev
 ```
 
 ---
 
-## 🧪 Testin'
+## 🧪 Testing
+
+Run the full unit and integration test suite (261+ passing tests):
 
 ```bash
-npm run typecheck
 npm test
+```
+
+To run individual skill or feature verification scripts:
+
+```bash
+# Test unrestricted tool execution
+npx tsx scripts/test_unrestricted_tool_execution.ts
+
+# Test HITL resolution engine
+npx tsx scripts/test_synthesize_tool_execution.ts
+
+# Test Live Voice tool fallback
+npx tsx scripts/test_live_voice_tools.ts
 ```
 
 ---
@@ -132,6 +176,6 @@ npm test
 
 *"Ain't much, but it's honest work."* 🌽
 
-<img src="https://img.shields.io/badge/made%20with-grit%20%26%20SQLite-8B4513?style=for-the-badge" />
+<img src="https://img.shields.io/badge/made%20with-grit%20%26%20PGlite-8B4513?style=for-the-badge" />
 
 </div>
