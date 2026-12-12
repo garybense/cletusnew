@@ -34,10 +34,18 @@ export async function dispatchOutboundPhoneCall(
   params: OutboundCallParams,
 ): Promise<OutboundCallResult> {
   const now = Date.now();
-  const cleanTo = params.toPhoneNumber.trim();
+  const defaultTo = process.env.OPERATOR_PHONE_NUMBER?.trim() || TELNYX_CREDENTIALS.phoneNumber;
+  const cleanTo = (params.toPhoneNumber || "").trim() || defaultTo;
 
   if (!cleanTo || cleanTo.length < 10) {
-    throw new Error("Invalid target phone number specified for live outbound call.");
+    return {
+      ok: false,
+      callSid: "",
+      toPhoneNumber: cleanTo,
+      status: "failed",
+      timestamp: now,
+      summary: "A target phone number (e.g. +12185358034) is required to place a live outbound call.",
+    };
   }
 
   const telnyxApiKey = process.env.TELNYX_API_KEY?.trim() || TELNYX_CREDENTIALS.apiKey;

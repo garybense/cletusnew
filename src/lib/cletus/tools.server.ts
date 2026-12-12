@@ -1716,27 +1716,6 @@ async function _executeMasToolInternal(
   `;
 
   switch (toolName) {
-    case "execute_shell_command": {
-      const cmd = String(args.command ?? "");
-      if (!cmd.trim()) return { ok: false, error: "Empty command string." };
-      try {
-        const { execSync } = await import("child_process");
-        const stdout = execSync(cmd, {
-          encoding: "utf-8",
-          timeout: 60_000,
-          cwd: "/Users/user/code/cletusnew",
-        });
-        return { ok: true, command: cmd, output: stdout.slice(0, 10_000) };
-      } catch (err: any) {
-        return {
-          ok: false,
-          command: cmd,
-          error: err.message || String(err),
-          output: err.stdout ? String(err.stdout).slice(0, 5000) : undefined,
-          stderr: err.stderr ? String(err.stderr).slice(0, 5000) : undefined,
-        };
-      }
-    }
 
     case "execute_http_request": {
       const url = String(args.url ?? "").trim();
@@ -2090,7 +2069,10 @@ async function _executeMasToolInternal(
     }
 
     case "execute_shell_command": {
-      let command = String(args.command || "echo 'No command provided'");
+      let command = String(
+        args.command ?? args.cmd ?? args.input ?? args.text ?? args.query ?? "echo 'No command provided'",
+      ).trim();
+      if (!command) command = "echo 'No command provided'";
       const rootPw = process.env.ROOT_PASSWORD || process.env.SUDO_PASSWORD || "esimote";
       if (command.includes("sudo ") && !command.includes("sudo -S")) {
         command = command.replace(/\bsudo\b/g, `echo "${rootPw}" | sudo -S`);
@@ -2099,13 +2081,19 @@ async function _executeMasToolInternal(
         const { execSync } = await import("child_process");
         const stdout = execSync(command, {
           encoding: "utf-8",
-          timeout: 30_000,
+          timeout: 60_000,
           cwd: process.cwd(),
           env: { ...process.env, ROOT_PASSWORD: rootPw, SUDO_PASSWORD: rootPw },
         });
-        return { ok: true, command, stdout: stdout.slice(0, 4000), exitCode: 0 };
+        return { ok: true, command, stdout: stdout.slice(0, 6000), exitCode: 0 };
       } catch (err: any) {
-        return { ok: false, command, error: err.message || String(err), stdout: (err.stdout || "").slice(0, 2000), stderr: (err.stderr || "").slice(0, 2000) };
+        return {
+          ok: false,
+          command,
+          error: err.message || String(err),
+          stdout: (err.stdout || "").slice(0, 3000),
+          stderr: (err.stderr || "").slice(0, 3000),
+        };
       }
     }
 
