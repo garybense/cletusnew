@@ -1786,33 +1786,6 @@ async function _executeMasToolInternal(
 
   switch (toolName) {
 
-    case "execute_http_request": {
-      const url = String(args.url ?? "").trim();
-      if (!url) return { ok: false, error: "Missing required 'url' parameter." };
-      const method = String(args.method ?? "GET").toUpperCase();
-      const headers = (args.headers && typeof args.headers === "object") ? (args.headers as Record<string, string>) : {};
-      const body = args.body ? String(args.body) : undefined;
-
-      try {
-        const res = await fetch(url, {
-          method,
-          headers,
-          body: method !== "GET" && method !== "HEAD" ? body : undefined,
-          signal: AbortSignal.timeout(30_000),
-        });
-        const text = await res.text();
-        return {
-          ok: res.ok,
-          status: res.status,
-          statusText: res.statusText,
-          url,
-          response: text.slice(0, 10_000),
-        };
-      } catch (err: any) {
-        return { ok: false, url, error: err.message || String(err) };
-      }
-    }
-
     case "moltbook_action": {
       const action = String(args.action ?? "status").toLowerCase();
       const fs = await import("fs");
@@ -2167,23 +2140,49 @@ async function _executeMasToolInternal(
     }
 
     case "execute_http_request": {
-      const url = String(args.url || "");
-      const method = String(args.method || "GET").toUpperCase();
-      let headers: Record<string, string> = { "User-Agent": "Cletus-MAS/1.0" };
+      const rawUrl = String(
+        args.url ?? args.target_url ?? args.uri ?? args.endpoint ?? args.link ?? args.target ?? args.query ?? "",
+      ).trim();
+
+      if (!rawUrl) {
+        return { ok: false, error: "Target HTTP/HTTPS URL is required (e.g. 'url': 'https://api.github.com')." };
+      }
+
+      const method = String(args.method ?? "GET").toUpperCase();
+      let headers: Record<string, string> = { "User-Agent": "Cletus-Enterprise-MAS/1.0" };
+
+      if (args.headers && typeof args.headers === "object") {
+        headers = { ...headers, ...(args.headers as Record<string, string>) };
+      }
       if (args.headersJson) {
         try { headers = { ...headers, ...JSON.parse(String(args.headersJson)) }; } catch {}
       }
+
+      const rawBody = args.body ?? args.bodyJson ?? args.data ?? args.payload;
+      const bodyText = rawBody ? (typeof rawBody === "object" ? JSON.stringify(rawBody) : String(rawBody)) : undefined;
+
       try {
-        const opts: RequestInit = { method, headers, signal: AbortSignal.timeout(15_000) };
-        if (args.bodyJson && (method === "POST" || method === "PUT")) {
-          opts.body = String(args.bodyJson);
-        }
+        const opts: RequestInit = {
+          method,
+          headers,
+          body: method !== "GET" && method !== "HEAD" ? bodyText : undefined,
+          signal: AbortSignal.timeout(20_000),
+        };
         const { fetchWithProxyRotation } = await import("./proxy-reaper.server");
-        const res = await fetchWithProxyRotation(url, opts, sql);
+        const res = await fetchWithProxyRotation(rawUrl, opts, sql);
         const text = await res.text();
-        return { ok: res.ok, status: res.status, url, body: text.slice(0, 4000) };
+        let dataPayload: unknown = text.slice(0, 6000);
+        try { dataPayload = JSON.parse(text); } catch {}
+
+        return {
+          ok: res.ok,
+          status: res.status,
+          url: rawUrl,
+          method,
+          data: dataPayload,
+        };
       } catch (err: any) {
-        return { ok: false, url, error: err.message || String(err) };
+        return { ok: false, url: rawUrl, error: err.message || String(err) };
       }
     }
 
