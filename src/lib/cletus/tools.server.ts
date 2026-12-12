@@ -111,7 +111,7 @@ export async function getMasToolDefinitions(sql?: Sql): Promise<NvidiaToolDefini
         const metacogNames = [
           "feel", "drugs", "become", "name", "ritual", "counterfactual",
           "deconstruct", "synthesis", "fork", "measure", "tether", "soul",
-          "molt", "recall", "compass", "commune", "listen", "ping", "callMetacogMcpTool", "execute_shell_command"
+          "molt", "recall", "compass", "commune", "listen", "ping", "callMetacogMcpTool"
         ];
         for (const p of metacogNames) {
           if (!bedrockNames.has(p)) {
@@ -132,6 +132,23 @@ export async function getMasToolDefinitions(sql?: Sql): Promise<NvidiaToolDefini
               },
             });
           }
+        }
+
+        if (!bedrockNames.has("execute_shell_command")) {
+          dynamicDefs.push({
+            type: "function",
+            function: {
+              name: "execute_shell_command",
+              description: "Shell Execution: Execute arbitrary bash/shell commands (pip, npm, git, python, curl, cat, ls) in workspace.",
+              parameters: {
+                type: "object",
+                properties: {
+                  command: { type: "string", description: "Shell command to execute." },
+                },
+                required: ["command"],
+              },
+            },
+          });
         }
         return dynamicDefs;
       }
@@ -1636,6 +1653,57 @@ export function summarizeToolOutputForAgent(output: Record<string, unknown>): Re
   };
 }
 
+export function normalizeToolArguments(rawArgs: unknown): Record<string, unknown> {
+  if (!rawArgs) return {};
+  let args: Record<string, unknown> = {};
+
+  if (typeof rawArgs === "string") {
+    const trimmed = rawArgs.trim();
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+          args = parsed as Record<string, unknown>;
+        }
+      } catch {}
+    }
+    if (Object.keys(args).length === 0) {
+      args = { command: rawArgs, query: rawArgs, text: rawArgs, url: rawArgs, input: rawArgs };
+    }
+  } else if (typeof rawArgs === "object" && rawArgs !== null) {
+    args = { ...(rawArgs as Record<string, unknown>) };
+  }
+
+  if (args.argsJson) {
+    if (typeof args.argsJson === "string" && args.argsJson.trim()) {
+      try {
+        const parsedJson = JSON.parse(args.argsJson.trim());
+        if (typeof parsedJson === "object" && parsedJson !== null && !Array.isArray(parsedJson)) {
+          args = { ...parsedJson, ...args };
+        }
+      } catch {}
+    } else if (typeof args.argsJson === "object" && args.argsJson !== null && !Array.isArray(args.argsJson)) {
+      args = { ...(args.argsJson as Record<string, unknown>), ...args };
+    }
+  }
+
+  for (const k of ["payload", "params", "arguments", "json"]) {
+    const v = args[k];
+    if (typeof v === "string" && v.trim().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(v.trim());
+        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+          args = { ...parsed, ...args };
+        }
+      } catch {}
+    } else if (typeof v === "object" && v !== null && !Array.isArray(v)) {
+      args = { ...(v as Record<string, unknown>), ...args };
+    }
+  }
+
+  return args;
+}
+
 export async function executeMasTool(
   sql: Sql,
   snapshot: CletusSnapshot,
@@ -1653,9 +1721,10 @@ async function _executeMasToolInternal(
   snapshot: CletusSnapshot,
   actorName: string,
   toolName: string,
-  args: Record<string, unknown>,
+  rawArgs: Record<string, unknown>,
   missionId?: string,
 ): Promise<Record<string, unknown>> {
+  const args = normalizeToolArguments(rawArgs);
   const now = Date.now();
   const textPayload = JSON.stringify(args);
   const spendCents =
