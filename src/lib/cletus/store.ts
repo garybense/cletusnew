@@ -17,7 +17,7 @@ import {
   runEvolutionStepServer,
   runHeartbeatSweepServer,
   sendAgentMessageServer,
-  setSimulatedCreditsServer,
+  setComputeCreditsServer,
   spawnEvolutionMissionServer,
   synthesizeToolServer,
   testToolServer,
@@ -200,7 +200,7 @@ export interface CletusStore extends CletusSnapshot {
   toggleEvolutionTrajectory: (slug: EvolutionTrajectorySlug) => Promise<void>;
   toggleAutoLoop: () => Promise<void>;
   toggleProxy: () => Promise<void>;
-  setSimulatedCredits: (creditsCents: number) => Promise<void>;
+  setComputeCredits: (creditsCents: number) => Promise<void>;
   configureAgent: (input: {
     agentName: string;
     role: string;
@@ -491,10 +491,10 @@ export const useCletusStore = create<CletusStore>((set, get) => ({
     }
   },
 
-  setSimulatedCredits: async (creditsCents) => {
+  setComputeCredits: async (creditsCents) => {
     set({ loading: true, turnError: null });
     try {
-      const snap = await setSimulatedCreditsServer({ data: { creditsCents } });
+      const snap = await setComputeCreditsServer({ data: { creditsCents } });
       get().applySnapshot(snap);
     } catch (err) {
       set({ turnError: `Failed to adjust credit governor: ${errorMessage(err)}` });

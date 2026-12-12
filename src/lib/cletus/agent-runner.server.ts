@@ -644,6 +644,22 @@ export async function runCletusAgentTurn(
                 );
               }
             } catch {}
+
+            if (resultObj.ok === false) {
+              try {
+                const { escalateTaskBottleneck } = await import("./hitl.server");
+                await escalateTaskBottleneck(sql, {
+                  taskId: decision.focusTaskId ?? movedTaskToRunningId ?? null,
+                  missionId: activeMission?.id ?? null,
+                  actorName,
+                  severity: "high",
+                  category: "tool_failure",
+                  summary: `Real Tool Execution Blocker: '${toolName}' returned error.`,
+                  blockerDetail: `Tool '${toolName}' failed: ${String(resultObj.error || "Unknown execution fault")}`,
+                  suggestedActions: ["resume_task", "skip_task", "provide_input"],
+                });
+              } catch {}
+            }
           }
 
           if (toolName === "reply_to_operator" && typeof args.message === "string") {

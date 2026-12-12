@@ -29,7 +29,7 @@ export function PolicySpendPanel() {
   const skills = useMissionField((s) => s.skills);
   const now = useMissionClock();
   const toggleSkill = useCletusStore((s) => s.toggleSkill);
-  const setSimulatedCredits = useCletusStore((s) => s.setSimulatedCredits);
+  const setComputeCredits = useCletusStore((s) => s.setComputeCredits);
   const runHeartbeatSweep = useCletusStore((s) => s.runHeartbeatSweep);
   const loading = useCletusStore((s) => s.loading);
 
@@ -59,7 +59,7 @@ export function PolicySpendPanel() {
   const maxModel = Math.max(...spendByModel.map((m) => m.cents), 1);
 
   async function applyCreditsCents(cents: number) {
-    await setSimulatedCredits(cents);
+    await setComputeCredits(cents);
     toast.success(`Credit Governor calibrated to ${(cents / 100).toFixed(2)} cr.`);
   }
 

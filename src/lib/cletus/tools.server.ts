@@ -2321,8 +2321,9 @@ async function _executeMasToolInternal(
     }
 
     case "configure_agent_role": {
-      const agentName = String(args.agentName ?? "").trim();
-      if (!agentName) return { ok: false, error: "agentName required" };
+      const agentName = String(
+        args.agentName ?? args.workerName ?? args.name ?? args.agent ?? args.agent_name ?? actorName
+      ).trim();
       const role = String(args.role ?? "specialist").trim();
       const systemPrompt = String(args.systemPrompt ?? `Execute ${role} tasks concisely.`);
       const caps = Array.isArray(args.capabilities) ? args.capabilities.map(String) : [];

@@ -332,7 +332,7 @@ const creditsGovernorSchema = z.object({
   creditsCents: z.number().int().min(0).max(5_000_000),
 });
 
-export const setSimulatedCreditsServer = createServerFn({ method: "POST" })
+export const setComputeCreditsServer = createServerFn({ method: "POST" })
   .validator((input: unknown) => creditsGovernorSchema.parse(input))
   .handler(async ({ data }): Promise<CletusSnapshot> => {
     const { getSql } = await import("@/lib/db");
@@ -346,8 +346,7 @@ export const setSimulatedCreditsServer = createServerFn({ method: "POST" })
 
     await sql`
       UPDATE cletus_vitals
-      SET credits_cents = ${data.creditsCents},
-          credits_synthetic_override = TRUE
+      SET credits_cents = ${data.creditsCents}
       WHERE id = 1
     `;
     await sql`
