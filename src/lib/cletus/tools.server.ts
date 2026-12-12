@@ -2256,12 +2256,11 @@ async function _executeMasToolInternal(
     }
 
     case "synthesize_tool": {
-      const name = String(args.name ?? "")
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9_]/g, "_");
+      const rawName = String(
+        args.name ?? args.toolName ?? args.tool_name ?? args.title ?? args.tool ?? args.target ?? ""
+      ).trim();
+      const name = (rawName ? rawName.toLowerCase().replace(/[^a-z0-9_]/g, "_") : `dynamic_tool_${Date.now().toString(36)}`).replace(/^_+|_+$/g, "");
       const kind = String(args.kind ?? "nvidia_analyzer");
-      if (!name) return { ok: false, error: "Tool name is required." };
       if (kind !== "http_json" && kind !== "nvidia_analyzer") {
         return { ok: false, error: "Only 'http_json' or 'nvidia_analyzer' kinds may be synthesized." };
       }
